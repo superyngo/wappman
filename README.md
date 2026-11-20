@@ -167,6 +167,7 @@ Service configurations are stored in `~/.config/wappman/<SERVICE_NAME>.conf`. He
 - `RESTART_DELAY` - Delay before restart (seconds)
 - `RESTART_MIN_INTERVAL` - Minimum interval between restarts (seconds)
 - `STOP_TIMEOUT` - Timeout for graceful stop before force kill (seconds)
+- `RESTART_COMMAND` - Command executed before every restart (manual, health-check, or file-change triggered); failures only log a warning and do not block the restart
 
 #### Crash Recovery Settings
 
@@ -174,6 +175,17 @@ Service configurations are stored in `~/.config/wappman/<SERVICE_NAME>.conf`. He
 - `SUCCESS_CHECK_DELAY` - Delay before running success check (seconds)
 - `CRASH_RESTART_MAX` - Maximum restart attempts (0 for unlimited)
 - `CRASH_COMMAND` - Command to execute when service crashes
+
+All hook commands (`SUCCESS_CHECK_COMMAND`, `CRASH_COMMAND`, `RESTART_COMMAND`) receive event context through environment variables:
+
+- `WAPPMAN_EVENT_TIMESTAMP` - Event timestamp
+- `WAPPMAN_EVENT_TIMESTAMP_UNIX` - Unix timestamp
+- `WAPPMAN_EVENT_TYPE` - Event type (start, restart, success_check, crash)
+- `WAPPMAN_EVENT_TRIGGER` - Trigger reason (manual, health_check, file_change, etc.)
+- `WAPPMAN_SERVICE_NAME` - Service name
+- `WAPPMAN_APP_EXEC` - Application executable path
+- `WAPPMAN_STATE_DIR` - State directory
+- `WAPPMAN_MANAGER_LOG` - Manager log path
 
 #### Log Rotation
 
@@ -215,17 +227,17 @@ CRASH_RESTART_MAX=5
 
 ```
 wappman/
-├── wappman              # Main entry point
+├── wappman              # Main entry point (argument parsing: command + SERVICE_NAME, service name validation, all loop, interactive prompt)
 └── lib/
-    ├── app.sh          # Application lifecycle
-    ├── commands.sh     # CLI command implementations
-    ├── config.sh       # Configuration management
-    ├── health.sh       # Health checker
-    ├── hooks.sh        # Post-start and crash hooks
-    ├── log.sh          # Logging utilities
-    ├── state.sh        # State management
-    ├── status.sh       # Status utilities
-    └── watcher.sh      # File watcher
+    ├── app.sh          # Application lifecycle (start/stop/restart_app, shutdown_on_crash, shutdown_all, etc.)
+    ├── commands.sh     # CLI command implementations (cmd_start, cmd_stop, cmd_status, cmd_list, cmd_config, cmd_status_all, etc.)
+    ├── config.sh       # Configuration management (load_config, create_config_template, preflight_check)
+    ├── health.sh       # Health checker (start_health_checker)
+    ├── hooks.sh        # Post-start and crash hooks (execute_post_start_command, execute_crash_command)
+    ├── log.sh          # Logging utilities (log)
+    ├── state.sh        # State management (init_state_dir, read_state, write_state)
+    ├── status.sh       # Status utilities (is_running, get_uptime)
+    └── watcher.sh      # File watcher (build_watch_paths, start_inotify_watcher)
 ```
 
 ### License
@@ -401,6 +413,7 @@ APP_ARGS="--port 8080"
 - `RESTART_DELAY` - 重啟前延遲（秒）
 - `RESTART_MIN_INTERVAL` - 兩次重啟之間的最小間隔（秒）
 - `STOP_TIMEOUT` - 優雅停止的超時時間，超時後強制終止（秒）
+- `RESTART_COMMAND` - 每次重啟前（手動重啟、健康檢查重啟、文件變更重啟）執行的命令；執行失敗僅記錄警告，不影響重啟流程
 
 #### 崩潰恢復設定
 
@@ -408,6 +421,17 @@ APP_ARGS="--port 8080"
 - `SUCCESS_CHECK_DELAY` - 運行成功檢查前的延遲（秒）
 - `CRASH_RESTART_MAX` - 最大重啟嘗試次數（0 表示無限制）
 - `CRASH_COMMAND` - 服務崩潰時執行的命令
+
+所有 hook 命令（`SUCCESS_CHECK_COMMAND`、`CRASH_COMMAND`、`RESTART_COMMAND`）都可以透過環境變數存取事件上下文：
+
+- `WAPPMAN_EVENT_TIMESTAMP` - 事件時間戳
+- `WAPPMAN_EVENT_TIMESTAMP_UNIX` - Unix 時間戳
+- `WAPPMAN_EVENT_TYPE` - 事件類型（start, restart, success_check, crash）
+- `WAPPMAN_EVENT_TRIGGER` - 觸發原因（manual, health_check, file_change 等）
+- `WAPPMAN_SERVICE_NAME` - 服務名稱
+- `WAPPMAN_APP_EXEC` - 應用程式路徑
+- `WAPPMAN_STATE_DIR` - 狀態目錄
+- `WAPPMAN_MANAGER_LOG` - Manager 日誌路徑
 
 #### 日誌輪替
 
@@ -449,17 +473,17 @@ CRASH_RESTART_MAX=5
 
 ```
 wappman/
-├── wappman              # 主入口點
+├── wappman              # 主入口點（參數解析：command + SERVICE_NAME、服務名驗證、all 迴圈、互動提示）
 └── lib/
-    ├── app.sh          # 應用程序生命週期
-    ├── commands.sh     # CLI 命令實現
-    ├── config.sh       # 配置管理
-    ├── health.sh       # 健康檢查器
-    ├── hooks.sh        # 啟動後和崩潰鉤子
-    ├── log.sh          # 日誌工具
-    ├── state.sh        # 狀態管理
-    ├── status.sh       # 狀態工具
-    └── watcher.sh      # 文件監視器
+    ├── app.sh          # 應用程序生命週期 (start/stop/restart_app, shutdown_on_crash, shutdown_all 等)
+    ├── commands.sh     # CLI 命令實現 (cmd_start, cmd_stop, cmd_status, cmd_list, cmd_config, cmd_status_all 等)
+    ├── config.sh       # 配置管理 (load_config, create_config_template, preflight_check)
+    ├── health.sh       # 健康檢查器 (start_health_checker)
+    ├── hooks.sh        # 啟動後和崩潰鉤子 (execute_post_start_command, execute_crash_command)
+    ├── log.sh          # 日誌工具 (log)
+    ├── state.sh        # 狀態管理 (init_state_dir, read_state, write_state)
+    ├── status.sh       # 狀態工具 (is_running, get_uptime)
+    └── watcher.sh      # 文件監視器 (build_watch_paths, start_inotify_watcher)
 ```
 
 ### 授權協議

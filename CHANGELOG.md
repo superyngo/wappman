@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fix syntax error in config.sh (b212dc5, 2026-04-23)
+
+### 2026-11-20
+
+- docs: add documentation skeleton (`CONTEXT.md`, `docs/reference/`, `docs/adr/`, `docs/spec/`,
+  `docs/plan/`, `docs/debug/`, `docs/audit/`, `docs/plan/BACKLOG.md`)
+- docs: add `docs/adr/0001-bilingual-readme.md` recording the bilingual README decision
+- docs: fold `struckture.md`'s per-module function list into README's Directory Structure
+  (English and 繁體中文) and remove `struckture.md`
+- docs: document `RESTART_COMMAND` and the `WAPPMAN_EVENT_*` variables in README (both language
+  sections)
+- docs: fix `[1.0.3]` heading spacing
+
 ## [1.0.6] - 2026-02-24
 
 ### Fixed
@@ -21,7 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.0.4] - 2026-02-23
 
-## [1.0.3]- 2026-02-11
+## [1.0.3] - 2026-02-11
 
 ### Added
 
