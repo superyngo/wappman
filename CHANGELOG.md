@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fix syntax error in config.sh (b212dc5, 2026-04-23)
 
+### 2026-12-10
+
+- docs: adopt repo-guides 4.0.0, replacing the frozen repo-docs: `Guide:` line in `CONTEXT.md`; new `AGENTS.md` (instructions template v6) pins every MUST conduct rule of the dev profile; ADR 0001's language exception becomes `Overrides: docs.language` (`README.md` is bilingual; the English section is canonical and the Traditional Chinese one follows it); `CLAUDE.md` is the single line `@AGENTS.md`
+
 ### 2026-11-20
 
 - docs: add documentation skeleton (`CONTEXT.md`, `docs/reference/`, `docs/adr/`, `docs/spec/`,
