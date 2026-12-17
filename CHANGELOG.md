@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fix syntax error in config.sh (b212dc5, 2026-04-23)
 
+### 2026-12-17
+
+- docs: re-pin to repo-guides 5.2.0 (5.1.2 nest-only, 5.1.3 work-only, 5.2.0 new SHOULDs conduct.sync-on-touch/conduct.backup-ledger — none apply here): no new MUST, no template change, instructions stays v7
+
 ### 2026-12-16
 
 - docs: re-pin to repo-guides 5.1.1 (5.1.0 new SHOULDs docs.backlog-archive/docs.changelog-window/docs.summary-line; 5.1.1 a procedure wording fix): no new MUST, instructions stays v7; no BACKLOG.md; repo cuts releases so changelog-window n/a
