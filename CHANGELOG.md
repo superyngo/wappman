@@ -7,19 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### 2026-12-23
+## [1.3.0] - 2026-12-23
 
-#### Added
+**After upgrading, run `wappman restart-monitor <name>` for each running service with a health check or file watching.**
+An app that is running keeps the caller's open files until it is restarted.
+
+### Added
 
 - `wappman --version` prints the version.
 
-#### Changed
+### Changed
 
 - The release workflow stops if a file or the notes of the version are missing, or if the tag is not the version that
   `--version` prints. The actions it uses are pinned to commits.
 - Internal: the hooks share one runner and the monitors one stop routine. Nothing changes for users.
 
-#### Security
+### Security
 
 - New config and log files can be read only by their owner (mode 600). They used to get the default mode, usually 644, so
   other users could read them if the folder was open to them. Existing files keep their mode; to close them, run
@@ -29,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Another user can no longer hold a service's lock file, which made commands such as `restart-app` hang. This also fixes the
   mode of existing lock files.
 
-#### Fixed
+### Fixed
 
 - Several restarts of one service at the same moment run `RESTART_COMMAND` once for each restart that is done. It used to
   run for each caller, even if the app was restarted only once. The hook can still call wappman, but a `restart-app` for
@@ -358,7 +361,8 @@ an older version do not use the new lock, and can still start a second copy of t
 - English and Traditional Chinese documentation
 - MIT License
 
-[Unreleased]: https://github.com/superyngo/wappman/compare/v1.2.5...HEAD
+[Unreleased]: https://github.com/superyngo/wappman/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/superyngo/wappman/compare/v1.2.5...v1.3.0
 [1.2.5]: https://github.com/superyngo/wappman/compare/v1.2.4...v1.2.5
 [1.2.4]: https://github.com/superyngo/wappman/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/superyngo/wappman/compare/v1.2.2...v1.2.3

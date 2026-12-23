@@ -10,7 +10,7 @@ last checked against the tree — not when it was opened.
 T1–T31 come from the [2026-12-23 code audit](../audit/2026-12-23-code-audit.md), whose finding ID opens each row.
 T32 was found while fixing T3, T33 and T34 while fixing T10, T35 while fixing T15, T36 while fixing T18.
 Effort: S is one function or file, M is several.
-The owner wants no more releases until every open row is done; they then go out together as one version.
+The rows closed after v1.2.5 went out together as v1.3.0, as the owner asked.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
