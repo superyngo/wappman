@@ -21,7 +21,6 @@ Landed, but the check needs a platform or pipeline not available locally.
 
 | Item | Closed by | Verifies when | Fallback |
 |---|---|---|---|
-| T24: the release workflow stops on a missing file or empty notes, and its actions are pinned to commits | `.github/workflows/release.yml` `create-release`; its scripts were run locally with each fault | v1.3.0 is published with its notes and archive | Fix the workflow and publish the next patch version |
 
 ## Awaiting external
 
@@ -79,3 +78,4 @@ that would promote it to Open, and the date it was last re-read.
 | T35 | Several `restart-app` at the same moment restart the app once, but each runs RESTART_COMMAND | Hook and restart are claimed together, and other callers wait (`lib/app.sh` `claim_restart`, `restart_app`); `tests/regression.sh` T35 |
 | T31 | L7: No `--version` | `WAPPMAN_VERSION` in `wappman`; the release workflow compares it with the tag; `tests/regression.sh` T31 |
 | T30 | L6: Hook running, process stopping and rotated-log patterns are duplicated | One hook runner (`lib/hooks.sh` `run_hook`), one stop routine for the monitors (`lib/app.sh` `stop_monitor`), one list of rotated logs (`lib/commands.sh` `log_files`); all regression tests pass before and after |
+| T24 | M11: Release workflow hides copy errors, has a dead notes fallback, and a movable action tag | `.github/workflows/release.yml` `create-release`: its scripts fail on each fault when run locally, and v1.3.0 was published with it, complete with notes and archive |
