@@ -7,9 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### 2026-12-23
+## [1.2.1] - 2026-12-23
 
-#### Fixed
+### Fixed
 
 - `del` removes only wappman's own files. It used to remove the whole STATE_DIR with everything in it, and for a service
   named `logs` the logs of all services. A state folder that holds other files now stays.
@@ -261,7 +261,8 @@ an older version do not use the new lock, and can still start a second copy of t
 - English and Traditional Chinese documentation
 - MIT License
 
-[Unreleased]: https://github.com/superyngo/wappman/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/superyngo/wappman/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/superyngo/wappman/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/superyngo/wappman/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/superyngo/wappman/compare/v1.0.8...v1.1.0
 [1.0.8]: https://github.com/superyngo/wappman/compare/v1.0.7...v1.0.8
