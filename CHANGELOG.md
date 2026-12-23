@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-12-23
 
+- fix: SUCCESS_CHECK_COMMAND runs in its own shell with a time limit, the new `SUCCESS_CHECK_TIMEOUT` (default 30 s), so
+  `exit` or a hanging check counts as a failed check. Config variables it uses must now be exported (BACKLOG T9)
 - fix: `CRASH_RESTART_MAX` works as documented. 0 keeps retrying at every health check, also after a failed `start`, and
   shows as `restarting`; a number also stops an app that dies slowly. The count resets after the new
   `CRASH_RESET_AFTER` (default 60 s). CRASH_COMMAND runs once per outage, no longer before the retries when the success

@@ -15,7 +15,6 @@ Effort: S is one function or file, M is several.
 |---|---|---|---|---|---|---|---|
 | T7 | 2026-12-23 | 2026-12-23 | P1 | H3: `stop` leaves child processes running | `lib/app.sh` `start_app`, `stop_app`; `lib/commands.sh` `cmd_stop` | M | No child of a wrapper script survives `stop` |
 | T8 | 2026-12-23 | 2026-12-23 | P1 | H4: `log-rotate` disconnects a running app from its log | `lib/commands.sh` `cmd_log_rotate` | S | App output reaches the current log after rotation |
-| T9 | 2026-12-23 | 2026-12-23 | P1 | H5: SUCCESS_CHECK_COMMAND has no timeout and `exit` in it ends wappman | `lib/hooks.sh` `execute_post_start_command` | S | `exit 1` and a hanging check both count as a failed check |
 | T10 | 2026-12-23 | 2026-12-23 | P1 | H6: `start` hangs a caller that reads its output | `lib/health.sh` `start_health_checker`; `lib/watcher.sh` `start_inotify_watcher` | S | `wappman start x \| cat` returns |
 | T11 | 2026-12-23 | 2026-12-23 | P1 | H7: `del` can remove shared folders (service named `logs`, custom STATE_DIR) | `lib/commands.sh` `cmd_del` | S | `del` removes only the files of that service |
 | T12 | 2026-12-23 | 2026-12-23 | P2 | H8: macOS is claimed but broken; decided Linux-only | `README.md` Overview, Requirements; `lib/config.sh` `preflight_check` | S | README (both languages) says Linux-only with a true minimum bash version |
@@ -72,3 +71,4 @@ that would promote it to Open, and the date it was last re-read.
 | T6 | H2: No locking: concurrent restarts leave untracked app copies | One `flock` per service (`lib/state.sh` `with_lock`); state files have a temp name per process; `tests/regression.sh` T6 |
 | T5 | H1: CRASH_RESTART_MAX: 0 gives up after one retry, N never limits an app that dies slowly | Restarts are counted before each attempt and forgotten only after `CRASH_RESET_AFTER` seconds up (`lib/health.sh` `check_app`); with 0 the health checker keeps retrying; `tests/regression.sh` T5 |
 | T32 | A failing SUCCESS_CHECK_COMMAND runs CRASH_COMMAND before the retries, and again if they all fail | Closed with T5: only the callers of `start_app` run the hook; `tests/regression.sh` T32 |
+| T9 | H5: SUCCESS_CHECK_COMMAND has no timeout and `exit` in it ends wappman | It runs in its own shell with `SUCCESS_CHECK_TIMEOUT` (`lib/hooks.sh` `execute_post_start_command`); `tests/regression.sh` T9 |

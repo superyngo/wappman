@@ -337,4 +337,25 @@ run start a
 check "T32: a failing success check runs the crash hook once" is "$(hooks)" 1
 check "T32: after all retries" is "$(starts)" 3
 
+new_case T9
+counting_app
+service a "HEALTH_CHECK_INTERVAL=1
+SUCCESS_CHECK_COMMAND='exit 1'
+CRASH_RESTART_MAX=1"
+check "T9: exit in the success check is a failed check" not run start a
+check "T9: the app is marked crashed" status_is crashed
+service b "CRASH_RESTART_MAX=1
+SUCCESS_CHECK_TIMEOUT=1
+SUCCESS_CHECK_COMMAND='sleep 30'"
+SECONDS=0
+run start b
+check "T9: a hanging success check is a failed check" grep -q '^STATUS=crashed' "$(state b)/app.state"
+check "T9: it ends after the timeout" test "$SECONDS" -lt 15
+service c "SUCCESS_CHECK_COMMAND='test \"\$WAPPMAN_SERVICE_NAME\" = c'"
+check "T9: a good success check passes" run start c
+service d "MY_URL=ok
+export MY_URL
+SUCCESS_CHECK_COMMAND='test \"\$MY_URL\" = ok'"
+check "T9: the success check sees exported config variables" run start d
+
 exit "$failed"

@@ -29,6 +29,7 @@ load_config() {
   APP_ARGS="${APP_ARGS:-}"
   SUCCESS_CHECK_COMMAND="${SUCCESS_CHECK_COMMAND:-}"
   SUCCESS_CHECK_DELAY="${SUCCESS_CHECK_DELAY:-${RESTART_DELAY}}"
+  SUCCESS_CHECK_TIMEOUT="${SUCCESS_CHECK_TIMEOUT:-30}"
   CRASH_RESTART_MAX="${CRASH_RESTART_MAX:-0}"
   CRASH_RESET_AFTER="${CRASH_RESET_AFTER:-60}"
   CRASH_COMMAND="${CRASH_COMMAND:-}"
@@ -125,11 +126,15 @@ RESTART_COMMAND=""
 # 用於驗證應用程式是否正常運作（如健康檢查 API 呼叫）
 # 範例: SUCCESS_CHECK_COMMAND='curl -f http://localhost:8080/health'
 # 若命令執行失敗（返回非零），應用程式將被標記為 crashed
+# 命令在獨立的 shell 中執行：若要使用本設定檔中自訂的變數或函式，需先 export (函式用 export -f)
 SUCCESS_CHECK_COMMAND=""
 
 # 應用程式啟動成功後等待多久才執行驗證命令 (秒，選填)
 # 留空時預設使用 RESTART_DELAY 的值，給予應用程式充足的啟動時間
 SUCCESS_CHECK_DELAY=""
+
+# 驗證命令的超時時間 (秒)，超時視為驗證失敗
+SUCCESS_CHECK_TIMEOUT=30
 
 # crash嘗試重啟次數 (選填，0 表示無限制)
 # 0 時會在每次健康檢查時再試一次，因此需要啟用健康檢查 (HEALTH_CHECK_INTERVAL 大於 0)

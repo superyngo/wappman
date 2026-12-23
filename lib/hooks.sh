@@ -4,6 +4,7 @@
 # Provides: export_event_info(), clear_event_info(), execute_restart_command(),
 #           execute_post_start_command(), execute_crash_command()
 # Depends on: log(), MANAGER_LOG_FILE, SUCCESS_CHECK_COMMAND, SUCCESS_CHECK_DELAY,
+#             SUCCESS_CHECK_TIMEOUT,
 #             CRASH_COMMAND, RESTART_COMMAND, STOP_TIMEOUT, APP_EXEC, STATE_DIR,
 #             SERVICE_NAME (globals)
 
@@ -128,14 +129,14 @@ execute_post_start_command() {
   local cmd_start
   cmd_start=$(date '+%F %T')
   local cmd_output
-  local cmd_exit_code
+  local cmd_exit_code=0
   
   # 使用臨時檔案捕獲 stdout 和 stderr
   local temp_output
   temp_output=$(mktemp)
   
-  eval "$SUCCESS_CHECK_COMMAND" > "$temp_output" 2>&1 9>&-
-  cmd_exit_code=$?
+  # 使用 timeout 執行命令；忽略 TERM 的命令在 5 秒後強制終止
+  timeout -k 5 "${SUCCESS_CHECK_TIMEOUT}s" bash -c "$SUCCESS_CHECK_COMMAND" > "$temp_output" 2>&1 9>&- || cmd_exit_code=$?
   
   cmd_output=$(cat "$temp_output")
   rm -f "$temp_output"
@@ -169,7 +170,10 @@ execute_post_start_command() {
   clear_event_info
   
   # 檢查命令是否成功
-  if [ "$cmd_exit_code" -ne 0 ]; then
+  if [ "$cmd_exit_code" -eq 124 ] || [ "$cmd_exit_code" -eq 137 ]; then
+    log "ERROR: post-start verification command timed out after ${SUCCESS_CHECK_TIMEOUT}s"
+    return 1
+  elif [ "$cmd_exit_code" -ne 0 ]; then
     log "ERROR: post-start verification command failed (exit code: $cmd_exit_code)"
     return 1
   fi
