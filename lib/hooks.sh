@@ -106,7 +106,6 @@ execute_restart_command() {
 
 execute_post_start_command() {
   local trigger_reason="${1:-start}"
-  local trigger_reason="${1:-start}"
   
   # 檢查是否有設定驗證命令
   if [ -z "${SUCCESS_CHECK_COMMAND:-}" ]; then

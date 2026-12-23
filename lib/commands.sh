@@ -668,8 +668,6 @@ cmd_status() {
     inotify_pid=$(live_pid inotify || true)
     
     if [ -n "$inotify_pid" ]; then
-      local watch_count
-      watch_count=$(read_state inotify WATCH_COUNT)
       local events
       events=$(read_state inotify EVENTS_TRIGGERED)
       local stored_watch_files

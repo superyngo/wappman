@@ -182,8 +182,6 @@ preflight_check() {
   done
   
   # Check write permissions for state directory
-  local state_dir_parent
-  state_dir_parent="$(dirname "$STATE_DIR")"
   mkdir -p "$STATE_DIR" 2>/dev/null || true
   
   if [ ! -w "$STATE_DIR" ]; then

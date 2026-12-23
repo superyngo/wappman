@@ -8,7 +8,7 @@
 
 ### Overview
 
-**wappman** is a user-level service manager for Linux/Unix systems. It manages multiple service lifecycles (start/stop/restart) with optional health checking (periodic process monitoring) and file watching (auto-restart on file changes). Pure Bash script solution with no external dependencies except for file watching features.
+**wappman** is a user-level service manager for Linux. It manages multiple service lifecycles (start/stop/restart) with optional health checking (periodic process monitoring) and file watching (auto-restart on file changes). Pure Bash script solution with no external dependencies except for file watching features.
 
 ### Features
 
@@ -16,7 +16,7 @@
 - 🔍 **Health Monitoring** - Periodic process health checking with configurable intervals
 - 👁️ **File Watching** - Auto-restart services when configuration files change
 - 📊 **Status Reporting** - Real-time service status and uptime information
-- 📝 **Logging** - Centralized logging with automatic log rotation
+- 📝 **Logging** - Centralized logging, with log rotation on command (`log-rotate`)
 - 🔄 **Crash Recovery** - Automatic restart on crashes with configurable retry limits
 - 🎯 **Post-Start Validation** - Optional health check commands after service start
 - 🔔 **Crash Notifications** - Execute custom commands when service crashes
@@ -24,7 +24,7 @@
 
 ### Requirements
 
-- **Bash** 4.0+
+- **Bash** 4.4+
 - **flock** and **setsid** from util-linux (preinstalled on most distributions; the BusyBox versions are not enough)
 - **ps** and **pkill** from procps (preinstalled on most distributions, but not in minimal container images)
 - **inotify-tools** (only required if file watching is enabled)
@@ -70,8 +70,8 @@ chmod +x wappman
 Download the latest release from the [Releases](https://github.com/superyngo/wappman/releases) page and extract it:
 
 ```bash
-tar -xzf wappman-v*.tar.gz
-cd wappman
+tar -xzf wappman-linux-v*.tar.gz
+cd wappman-v*/
 chmod +x wappman
 ```
 
@@ -229,7 +229,6 @@ CRASH_RESTART_MAX=5
 
 - **running** - Service is active and healthy
 - **stopped** - Service is not running
-- **starting** - Service is in the process of starting
 - **restarting** - The last restart failed; wappman tries again at the next health check (`CRASH_RESTART_MAX=0`)
 - **crashed** - Service has crashed and exceeded restart limit
 
@@ -239,7 +238,7 @@ CRASH_RESTART_MAX=5
 wappman/
 ├── wappman              # Main entry point (argument parsing: command + SERVICE_NAME, service name validation, all loop, interactive prompt)
 └── lib/
-    ├── app.sh          # Application lifecycle (start/stop/restart_app, shutdown_on_crash, shutdown_all, etc.)
+    ├── app.sh          # Application lifecycle (start/stop/restart_app, etc.)
     ├── commands.sh     # CLI command implementations (cmd_start, cmd_stop, cmd_status, cmd_list, cmd_config, cmd_status_all, etc.)
     ├── config.sh       # Configuration management (load_config, create_config_template, preflight_check)
     ├── health.sh       # Health checker (start_health_checker)
@@ -264,7 +263,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ### 概述
 
-**wappman** 是一個用於 Linux/Unix 系統的用戶級別服務管理器。它可以管理多個服務的生命週期（啟動/停止/重啟），並提供可選的健康檢查（定期進程監控）和文件監視（文件變更時自動重啟）功能。純 Bash 腳本解決方案，除文件監視功能外無需外部依賴。
+**wappman** 是一個用於 Linux 的用戶級別服務管理器。它可以管理多個服務的生命週期（啟動/停止/重啟），並提供可選的健康檢查（定期進程監控）和文件監視（文件變更時自動重啟）功能。純 Bash 腳本解決方案，除文件監視功能外無需外部依賴。
 
 ### 功能特性
 
@@ -272,7 +271,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 - 🔍 **健康監控** - 可配置間隔的定期進程健康檢查
 - 👁️ **文件監視** - 配置文件變更時自動重啟服務
 - 📊 **狀態報告** - 實時服務狀態和運行時間信息
-- 📝 **日誌記錄** - 集中式日誌記錄，支持自動日誌輪替
+- 📝 **日誌記錄** - 集中式日誌記錄，可用 `log-rotate` 命令輪替日誌
 - 🔄 **崩潰恢復** - 崩潰時自動重啟，可配置重試限制
 - 🎯 **啟動後驗證** - 服務啟動後可選的健康檢查命令
 - 🔔 **崩潰通知** - 服務崩潰時執行自定義命令
@@ -280,7 +279,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ### 系統需求
 
-- **Bash** 4.0+
+- **Bash** 4.4+
 - **flock** 與 **setsid**，來自 util-linux（多數發行版已預裝；BusyBox 版本不適用）
 - **ps** 與 **pkill**，來自 procps（多數發行版已預裝，但精簡的容器映像檔沒有）
 - **inotify-tools**（僅在啟用文件監視時需要）
@@ -326,8 +325,8 @@ chmod +x wappman
 從 [Releases](https://github.com/superyngo/wappman/releases) 頁面下載最新版本並解壓：
 
 ```bash
-tar -xzf wappman-v*.tar.gz
-cd wappman
+tar -xzf wappman-linux-v*.tar.gz
+cd wappman-v*/
 chmod +x wappman
 ```
 
@@ -484,7 +483,6 @@ CRASH_RESTART_MAX=5
 
 - **running** - 服務正在運行且健康
 - **stopped** - 服務未運行
-- **starting** - 服務正在啟動過程中
 - **restarting** - 上次重啟失敗，wappman 會在下次健康檢查時再試一次（`CRASH_RESTART_MAX=0`）
 - **crashed** - 服務已崩潰並超過重啟限制
 
@@ -494,7 +492,7 @@ CRASH_RESTART_MAX=5
 wappman/
 ├── wappman              # 主入口點（參數解析：command + SERVICE_NAME、服務名驗證、all 迴圈、互動提示）
 └── lib/
-    ├── app.sh          # 應用程序生命週期 (start/stop/restart_app, shutdown_on_crash, shutdown_all 等)
+    ├── app.sh          # 應用程序生命週期 (start/stop/restart_app 等)
     ├── commands.sh     # CLI 命令實現 (cmd_start, cmd_stop, cmd_status, cmd_list, cmd_config, cmd_status_all 等)
     ├── config.sh       # 配置管理 (load_config, create_config_template, preflight_check)
     ├── health.sh       # 健康檢查器 (start_health_checker)

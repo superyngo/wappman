@@ -5,7 +5,7 @@
 #           launch_app(), start_app(), app_session(), stop_app(),
 #           started_recently(), restart_app(),
 #           handle_failed_app_start(), ensure_monitors_running(),
-#           ensure_inotify_running(), shutdown_on_crash(), shutdown_all()
+#           ensure_inotify_running()
 # Depends on: log(), read_state(), write_state(), init_state_dir(),
 #             execute_post_start_command(), execute_crash_command(),
 #             start_health_checker(), start_inotify_watcher(), build_watch_paths(),
@@ -470,75 +470,4 @@ ensure_inotify_running() {
     log "restarting file watcher (was not running)"
     start_inotify_watcher
   fi
-}
-
-shutdown_on_crash() {
-  local reason="${1:-max restarts exceeded}"
-  
-  log "CRITICAL: crash shutdown triggered (reason: $reason)"
-  log "stopping app and health checker, keeping file watcher running"
-  
-  # Stop health checker
-  local health_pid
-  health_pid=$(cat "$STATE_DIR/health.pid" 2>/dev/null || true)
-  if [ -n "$health_pid" ] && kill -0 "$health_pid" 2>/dev/null; then
-    log "stopping health checker (pid=$health_pid)"
-    kill "$health_pid" 2>/dev/null || true
-    sleep 0.5
-    if kill -0 "$health_pid" 2>/dev/null; then
-      kill -9 "$health_pid" 2>/dev/null || true
-    fi
-    rm -f "$STATE_DIR/health.pid" 2>/dev/null || true
-    write_state health "STATUS=stopped" "PID="
-  fi
-  
-  # Stop app
-  stop_app
-  
-  write_state app "STATUS=crashed" "CRASH_REASON=$reason" "CRASH_TIME=$(date +%s)"
-  
-  log "app and health checker stopped, system in degraded mode (file watcher still active)"
-}
-
-shutdown_all() {
-  local reason="${1:-manual shutdown}"
-  
-  log "CRITICAL: shutting down all components (reason: $reason)"
-  
-  # Stop health checker
-  local health_pid
-  health_pid=$(cat "$STATE_DIR/health.pid" 2>/dev/null || true)
-  if [ -n "$health_pid" ] && kill -0 "$health_pid" 2>/dev/null; then
-    log "stopping health checker (pid=$health_pid)"
-    kill "$health_pid" 2>/dev/null || true
-    sleep 0.5
-    if kill -0 "$health_pid" 2>/dev/null; then
-      kill -9 "$health_pid" 2>/dev/null || true
-    fi
-    rm -f "$STATE_DIR/health.pid" 2>/dev/null || true
-    write_state health "STATUS=stopped" "PID="
-  fi
-  
-  # Stop inotify watcher
-  local inotify_pid
-  inotify_pid=$(cat "$STATE_DIR/inotify.pid" 2>/dev/null || true)
-  if [ -n "$inotify_pid" ] && kill -0 "$inotify_pid" 2>/dev/null; then
-    log "stopping inotify watcher (pid=$inotify_pid)"
-    pkill -P "$inotify_pid" 2>/dev/null || true
-    kill "$inotify_pid" 2>/dev/null || true
-    sleep 0.5
-    if kill -0 "$inotify_pid" 2>/dev/null; then
-      pkill -9 -P "$inotify_pid" 2>/dev/null || true
-      kill -9 "$inotify_pid" 2>/dev/null || true
-    fi
-    rm -f "$STATE_DIR/inotify.pid" 2>/dev/null || true
-    write_state inotify "STATUS=stopped" "PID="
-  fi
-  
-  # Stop app
-  stop_app
-  
-  write_state app "STATUS=shutdown" "SHUTDOWN_REASON=$reason" "SHUTDOWN_TIME=$(date +%s)"
-  
-  log "all components stopped (reason: $reason)"
 }

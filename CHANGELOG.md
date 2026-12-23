@@ -29,6 +29,9 @@ That one run can take 10 seconds.
 - The state file and the log show the real PIDs of the monitors.
 - `WATCH_FILES` and `RESTART_FILE` also work with a file name without a folder. It means the folder in which you run wappman.
 - State values with `&`, `|` or `\`, such as the path of a watched file, are stored correctly.
+- README: wappman runs on Linux only and needs bash 4.4 or later (it said Linux/Unix and 4.0; file watching fails on older
+  versions). The install steps for a downloaded release now match its file and folder names, and a `starting` state and
+  automatic log rotation, which never existed, are gone.
 
 ## [1.2.3] - 2026-12-23
 

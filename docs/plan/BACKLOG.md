@@ -13,13 +13,9 @@ Effort: S is one function or file, M is several.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| T12 | 2026-12-23 | 2026-12-23 | P2 | H8: macOS is claimed but broken; decided Linux-only | `README.md` Overview, Requirements; `lib/config.sh` `preflight_check` | S | README (both languages) says Linux-only with a true minimum bash version |
 | T18 | 2026-12-23 | 2026-12-23 | P2 | M5: A file change within the minimum interval is lost | `lib/app.sh` `restart_app`; `lib/watcher.sh` `start_inotify_watcher` | M | The app ends up restarted after the last change |
 | T22 | 2026-12-23 | 2026-12-23 | P2 | M9: Configs and logs are world-readable; APP_ARGS is logged | `lib/config.sh` `create_config_template`; `lib/log.sh` `log`; `lib/app.sh` `start_app` | S | New configs and logs are 0600; arguments are not logged |
 | T24 | 2026-12-23 | 2026-12-23 | P2 | M11: Release workflow hides copy errors, has a dead notes fallback, and a movable action tag | `.github/workflows/release.yml` `create-release` | S | Missing file or empty notes fails the job; action pinned to a commit |
-| T25 | 2026-12-23 | 2026-12-23 | P3 | L1: README install steps do not match the archive and folder names | `README.md` Method 3, both languages | S | Steps work as written on the latest release |
-| T26 | 2026-12-23 | 2026-12-23 | P3 | L2: README lists a `starting` state and automatic log rotation that do not exist | `README.md` Service States, Features | S | README matches behaviour |
-| T29 | 2026-12-23 | 2026-12-23 | P3 | L5: Dead functions, unused variables, a duplicated line | `lib/app.sh` `shutdown_on_crash`, `shutdown_all`; `lib/hooks.sh` `execute_post_start_command` | S | Removed |
 | T30 | 2026-12-23 | 2026-12-23 | P3 | L6: Hook running, process stopping and rotated-log patterns are duplicated | `lib/hooks.sh`; `lib/app.sh`; `lib/commands.sh` | M | One hook runner and one stop routine |
 | T31 | 2026-12-23 | 2026-12-23 | P3 | L7: No `--version` | `wappman` `main` | S | `wappman --version` prints the release version |
 | T34 | 2026-12-23 | 2026-12-23 | P2 | The app and monitors keep other open files of the caller: a pipe on fd 3 hangs, a `flock` stays held | `lib/app.sh` `launch_app`; `lib/health.sh` `start_health_checker`; `lib/watcher.sh` `start_inotify_watcher` | S | A lock held by the caller of `start` is free once the caller ends |
@@ -76,3 +72,7 @@ that would promote it to Open, and the date it was last re-read.
 | T19 | M6: WATCH_FILES entry with no directory part never triggers | `lib/watcher.sh` `build_watch_paths` adds `./`, as inotifywait reports it; `tests/regression.sh` T19 |
 | T20 | M7: `APP_LOG_FILE=""` does not merge logs as documented | `lib/config.sh` `load_config` keeps an empty value, and `del` copes with it (`lib/commands.sh` `service_paths`, `del_locked`); `tests/regression.sh` T20 |
 | T21 | M8: State values containing `&` are corrupted | `lib/state.sh` `write_state` no longer uses the value as a `sed` replacement; `tests/regression.sh` T21 |
+| T12 | H8: macOS is claimed but broken; decided Linux-only | `README.md` says Linux only and bash 4.4+; `start` with file watching fails on 4.2 and 4.3 and works on 4.4 (tested) |
+| T25 | L1: README install steps do not match the archive and folder names | `README.md` Method 3, checked with the published v1.2.3 archive |
+| T26 | L2: README lists a `starting` state and automatic log rotation that do not exist | `README.md` Features and Service States |
+| T29 | L5: Dead functions, unused variables, a duplicated line | Removed from `lib/app.sh`, `lib/hooks.sh`, `lib/config.sh` and `lib/commands.sh` |
