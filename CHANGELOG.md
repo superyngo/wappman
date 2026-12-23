@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Fixed
 
+- Several restarts of one service at the same moment run `RESTART_COMMAND` once for each restart that is done. It used to
+  run for each caller, even if the app was restarted only once. The hook can still call wappman, but a `restart-app` for
+  its own service is now refused; it used to run the hook again and again.
 - The app and the monitors no longer keep files open that belong to the program that called wappman. A lock (`flock`) that
   this program held stayed taken, and a pipe other than its output never ended. An app that was given an open file on
   purpose no longer gets it; it lost it anyway when wappman restarted it.

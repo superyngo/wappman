@@ -37,7 +37,7 @@ close_files() {
 # List wappman's own files in STATE_DIR, except the lock. The folder may hold files of others too.
 state_files() {
   local file
-  for file in "$STATE_DIR"/{app,health,inotify}.{pid,id,state,state.tmp*}; do
+  for file in "$STATE_DIR"/{app,health,inotify,restart}.{pid,id,state,state.tmp*}; do
     [ ! -f "$file" ] || echo "$file"
   done
 }

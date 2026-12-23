@@ -169,7 +169,7 @@ Service configurations are stored in `~/.config/wappman/<SERVICE_NAME>.conf`. He
 - `RESTART_DELAY` - Delay before restart (seconds)
 - `RESTART_MIN_INTERVAL` - Minimum interval between restarts (seconds). Within it, `restart-app` ends with an error and restarts nothing, and a changed watched file or restart file restarts the app once the interval has passed. An app that writes new content to its own watched file after every start is therefore restarted again and again
 - `STOP_TIMEOUT` - Timeout for graceful stop before force kill (seconds). Stopping or restarting the app also ends every process it started, except one that creates its own session (`setsid`, a daemon)
-- `RESTART_COMMAND` - Command executed before every restart (manual, health-check, or file-change triggered); failures only log a warning and do not block the restart
+- `RESTART_COMMAND` - Command executed before every restart (manual, health-check, or file-change triggered); failures only log a warning and do not block the restart. It may call wappman, but `restart-app` for its own service is refused
 
 #### Crash Recovery Settings
 
@@ -430,7 +430,7 @@ APP_ARGS="--port 8080"
 - `RESTART_DELAY` - 重啟前延遲（秒）
 - `RESTART_MIN_INTERVAL` - 兩次重啟之間的最小間隔（秒）。在此間隔內執行 `restart-app` 會回報錯誤，不會重啟；監視的文件或觸發文件若有變更，則會等間隔過後再重啟。因此，若應用程式每次啟動後都會在自己被監視的文件寫入新內容，就會不斷重啟
 - `STOP_TIMEOUT` - 優雅停止的超時時間，超時後強制終止（秒）。停止或重啟應用程式時，也會結束它啟動的所有程序，但自行建立 session 的程序除外（`setsid`、daemon）
-- `RESTART_COMMAND` - 每次重啟前（手動重啟、健康檢查重啟、文件變更重啟）執行的命令；執行失敗僅記錄警告，不影響重啟流程
+- `RESTART_COMMAND` - 每次重啟前（手動重啟、健康檢查重啟、文件變更重啟）執行的命令；執行失敗僅記錄警告，不影響重啟流程。命令中可以呼叫 wappman，但對自己的服務執行 `restart-app` 會被拒絕
 
 #### 崩潰恢復設定
 

@@ -914,4 +914,45 @@ check "T34: also after restart-monitor" flock -n "$tmp/caller-lock" true
 run status a
 check "T34: app and monitors run" is "$(grep -c 'running ' "$tmp/out")" 3
 
+new_case T35
+counting_app
+service a "RESTART_MIN_INTERVAL=5
+RESTART_COMMAND='echo x >>$tmp/hook; sleep 1'"
+run start a
+sleep 5
+at_once restart-app
+check "T35: three restart-app at once restart the app once" is "$(starts)" 2
+check "T35: and run RESTART_COMMAND once" is "$(hooks)" 1
+run stop a
+service a "RESTART_MIN_INTERVAL=0
+RESTART_COMMAND='echo x >>$tmp/hook; sleep 1'"
+run start a
+at_once restart-app
+check "T35: without an interval, each restart has its own hook" is "$(starts) $(hooks)" "6 4"
+check "T35: nothing is left of the restarts" not test -e "$(state a)/restart.pid"
+run stop a
+service a "RESTART_MIN_INTERVAL=0
+RESTART_COMMAND='echo x >>$tmp/hook; $wappman restart-app a; $wappman status a >$tmp/from-hook'"
+run start a
+check "T35: a hook that asks for a restart does not block the restart" run restart-app a
+check "T35: it is refused" is "$(starts) $(hooks)" "8 5"
+check "T35: a hook can call wappman" grep -q 'Status:   running' "$tmp/from-hook"
+service a "RESTART_MIN_INTERVAL=0
+RESTART_COMMAND='$wappman stop a'"
+run restart-app a
+check "T35: a hook can stop the service" not runs a
+check "T35: the stopped app is not started again" is "$(starts)" 8
+
+new_case T35-hook-killed
+counting_app
+service a "RESTART_MIN_INTERVAL=0
+RESTART_COMMAND='sleep 4'"
+run start a
+"$wappman" restart-app a >/dev/null 2>&1 </dev/null &
+sleep 1
+kill -9 "$!"
+wait "$!" 2>/dev/null
+check "T35: a restart that was killed does not block the next" run restart-app a
+check "T35: which restarts the app" is "$(starts)" 2
+
 exit "$failed"

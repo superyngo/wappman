@@ -282,6 +282,18 @@ started_recently() {
   (( $(date +%s) - ${last_start:-0} < RESTART_MIN_INTERVAL ))
 }
 
+# Note that this process is doing a restart. Returns 1 if another one is, 3 if the app was started too recently
+claim_restart() {
+  ! started_recently || return 3
+  ! live_pid restart > /dev/null || return 1
+  save_pid restart "$BASHPID"
+}
+
+# Another process may have the claim: then leave it
+release_restart() {
+  [ "$(cat "$STATE_DIR/restart.pid" 2>/dev/null)" != "$BASHPID" ] || rm -f "$STATE_DIR/restart.pid" "$STATE_DIR/restart.id"
+}
+
 # The hooks run without the lock, so that they can call wappman for this service.
 # Returns 3 if the app was started too recently, 1 if it failed
 restart_app() {
@@ -292,9 +304,24 @@ restart_app() {
   # A health check does not queue up behind another restart
   [ "$reason" != "health_check" ] || wait="-n"
   
-  if started_recently; then
+  # One restart at a time, including its hook
+  while true; do
+    rc=0
+    if started_recently; then rc=3; else with_lock "$wait" claim_restart || rc=$?; fi
+    [ "$rc" -eq 1 ] && [ "$reason" != "health_check" ] || break
+    if [ "${WAPPMAN_STATE_DIR:-}" = "$STATE_DIR" ]; then
+      log "restart refused: a hook of this service asked for it during a restart (reason=$reason)"
+      return 1
+    fi
+    sleep 1
+  done
+  
+  if [ "$rc" -eq 3 ]; then
     log "restart skipped: app was started less than ${RESTART_MIN_INTERVAL}s ago (reason=$reason)"
     return 3
+  elif [ "$rc" -ne 0 ]; then
+    log "restart skipped: another command is already working on this service (reason=$reason)"
+    return 0
   fi
   
   # Execute restart command hook before restarting
@@ -303,6 +330,7 @@ restart_app() {
   fi
   
   with_lock "$wait" restart_app_locked "$reason" || rc=$?
+  release_restart
   
   if [ "$rc" -eq 75 ]; then
     log "restart skipped: another command is already working on this service (reason=$reason)"
