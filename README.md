@@ -25,7 +25,8 @@
 ### Requirements
 
 - **Bash** 4.0+
-- **flock** from util-linux (preinstalled on most distributions; the BusyBox version is not enough)
+- **flock** and **setsid** from util-linux (preinstalled on most distributions; the BusyBox versions are not enough)
+- **ps** and **pkill** from procps (preinstalled on most distributions, but not in minimal container images)
 - **inotify-tools** (only required if file watching is enabled)
 
 #### Installing Dependencies
@@ -167,7 +168,7 @@ Service configurations are stored in `~/.config/wappman/<SERVICE_NAME>.conf`. He
 
 - `RESTART_DELAY` - Delay before restart (seconds)
 - `RESTART_MIN_INTERVAL` - Minimum interval between restarts (seconds)
-- `STOP_TIMEOUT` - Timeout for graceful stop before force kill (seconds)
+- `STOP_TIMEOUT` - Timeout for graceful stop before force kill (seconds). Stopping or restarting the app also ends every process it started, except one that creates its own session (`setsid`, a daemon)
 - `RESTART_COMMAND` - Command executed before every restart (manual, health-check, or file-change triggered); failures only log a warning and do not block the restart
 
 #### Crash Recovery Settings
@@ -277,7 +278,8 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 ### 系統需求
 
 - **Bash** 4.0+
-- **flock**，來自 util-linux（多數發行版已預裝；BusyBox 版本不適用）
+- **flock** 與 **setsid**，來自 util-linux（多數發行版已預裝；BusyBox 版本不適用）
+- **ps** 與 **pkill**，來自 procps（多數發行版已預裝，但精簡的容器映像檔沒有）
 - **inotify-tools**（僅在啟用文件監視時需要）
 
 #### 安裝依賴
@@ -419,7 +421,7 @@ APP_ARGS="--port 8080"
 
 - `RESTART_DELAY` - 重啟前延遲（秒）
 - `RESTART_MIN_INTERVAL` - 兩次重啟之間的最小間隔（秒）
-- `STOP_TIMEOUT` - 優雅停止的超時時間，超時後強制終止（秒）
+- `STOP_TIMEOUT` - 優雅停止的超時時間，超時後強制終止（秒）。停止或重啟應用程式時，也會結束它啟動的所有程序，但自行建立 session 的程序除外（`setsid`、daemon）
 - `RESTART_COMMAND` - 每次重啟前（手動重啟、健康檢查重啟、文件變更重啟）執行的命令；執行失敗僅記錄警告，不影響重啟流程
 
 #### 崩潰恢復設定

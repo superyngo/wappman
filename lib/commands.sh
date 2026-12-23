@@ -146,6 +146,9 @@ start_service() {
     return 1
   fi
   
+  # A dead app may have left processes behind
+  stop_app
+  
   # Clean up restart trigger file if exists
   if [ -n "${RESTART_FILE:-}" ] && [ -f "$RESTART_FILE" ]; then
     rm -f "$RESTART_FILE"
@@ -304,7 +307,11 @@ stop_components() {
     fi
     
     local pid
-    pid=$(live_pid "$proc" || true)
+    if [ "$proc" = "app" ]; then
+      pid=$(app_session || true)
+    else
+      pid=$(live_pid "$proc" || true)
+    fi
     
     if [ -z "$pid" ]; then
       rm -f "$pid_file" 2>/dev/null || true
@@ -312,6 +319,12 @@ stop_components() {
     fi
     
     echo "Stopping $proc (pid=$pid)..."
+    
+    if [ "$proc" = "app" ]; then
+      stop_app
+      STOPPED=$((STOPPED + 1))
+      continue
+    fi
     
     # For inotify, kill all child processes first
     if [ "$proc" = "inotify" ]; then
@@ -478,7 +491,7 @@ clean_locked() {
   echo ""
   
   # Check if anything is running
-  if is_running; then
+  if is_running || app_session > /dev/null; then
     echo "ERROR: Components are still running. Please stop first."
     echo "Run: $0 stop $SERVICE_NAME"
     return 1
@@ -807,7 +820,7 @@ cmd_del() {
 
 del_locked() {
   # Check if anything is running
-  if is_running; then
+  if is_running || app_session > /dev/null; then
     echo "ERROR: Components are still running. Please stop first."
     echo "Run: $0 stop $SERVICE_NAME"
     return 1

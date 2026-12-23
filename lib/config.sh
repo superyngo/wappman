@@ -197,6 +197,17 @@ preflight_check() {
     errors=$((errors + 1))
   fi
   
+  if [[ "$(setsid --help 2>&1)" != *--wait* ]]; then
+    echo "ERROR: setsid from util-linux not found. Install the package util-linux."
+    errors=$((errors + 1))
+  fi
+  
+  # stop needs these to find everything the app started
+  if ! command -v pkill &>/dev/null || ! ps -eo pid=,sid=,stat= &>/dev/null; then
+    echo "ERROR: ps and pkill from procps not found. Install the package procps (procps-ng on Fedora and Arch)."
+    errors=$((errors + 1))
+  fi
+  
   # Check inotifywait if file watching is configured
   if [ -n "${WATCH_FILES:-}" ] || [ -n "${RESTART_FILE:-}" ]; then
     if ! command -v inotifywait &>/dev/null; then

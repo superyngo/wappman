@@ -2,13 +2,13 @@
 # lib/app.sh - Application lifecycle management
 #
 # Provides: get_args_array(), keeps_retrying(), crash_limit_reached(),
-#           start_app(), stop_app(), restart_app(),
+#           launch_app(), start_app(), app_session(), stop_app(), restart_app(),
 #           handle_failed_app_start(), ensure_monitors_running(),
 #           ensure_inotify_running(), shutdown_on_crash(), shutdown_all()
 # Depends on: log(), read_state(), write_state(), init_state_dir(),
 #             execute_post_start_command(), execute_crash_command(),
 #             start_health_checker(), start_inotify_watcher(), build_watch_paths(),
-#             with_lock(),
+#             with_lock(), live_pid(), save_pid(),
 #             APP_EXEC, APP_ARGS, APP_LOG_FILE, MANAGER_LOG_FILE,
 #             STATE_DIR, STOP_TIMEOUT, RESTART_DELAY, RESTART_MIN_INTERVAL,
 #             CRASH_RESTART_MAX, HEALTH_CHECK_INTERVAL (globals)
@@ -30,6 +30,14 @@ crash_limit_reached() {
   local count
   count=$(read_state app CRASH_RESTART_COUNT)
   [ "$CRASH_RESTART_MAX" -gt 0 ] && [ "${count:-0}" -ge "$CRASH_RESTART_MAX" ]
+}
+
+# Run APP_EXEC in the background, in a session of its own whose ID is the app's PID ($!), so that stop_app
+# finds everything the app started. bash, not setsid, runs the file: it also accepts scripts without #!
+launch_app() {
+  local output_log="$1"
+  shift
+  WAPPMAN_APP_STATE_DIR="$STATE_DIR" setsid "$BASH" -c 'exec "$0" "$@"' "$APP_EXEC" "$@" >> "$output_log" 2>&1 9>&- &
 }
 
 # Unified failure restart handler (completely independent of health check)
@@ -83,11 +91,7 @@ handle_failed_app_start() {
     
     mkdir -p "$(dirname "$app_output_log")"
     
-    if [ "${#args_array[@]}" -gt 0 ]; then
-      "$APP_EXEC" "${args_array[@]}" >> "$app_output_log" 2>&1 9>&- &
-    else
-      "$APP_EXEC" >> "$app_output_log" 2>&1 9>&- &
-    fi
+    launch_app "$app_output_log" ${args_array[@]+"${args_array[@]}"}
     
     local app_pid=$!
     save_pid app "$app_pid"
@@ -96,7 +100,6 @@ handle_failed_app_start() {
     sleep 0.2
     if ! kill -0 "$app_pid" 2>/dev/null; then
       log "failure-restart: app failed to start (pid=$app_pid exited immediately)"
-      rm -f "$STATE_DIR/app.pid" 2>/dev/null || true
       write_state app "STATUS=crashed" "CRASH_RESTART_COUNT=$crash_count"
       continue
     fi
@@ -171,11 +174,7 @@ start_app() {
   # 確保日誌目錄存在
   mkdir -p "$(dirname "$app_output_log")"
   
-  if [ "${#args_array[@]}" -gt 0 ]; then
-    "$APP_EXEC" "${args_array[@]}" >> "$app_output_log" 2>&1 9>&- &
-  else
-    "$APP_EXEC" >> "$app_output_log" 2>&1 9>&- &
-  fi
+  launch_app "$app_output_log" ${args_array[@]+"${args_array[@]}"}
   
   local app_pid=$!
   save_pid app "$app_pid"
@@ -184,7 +183,6 @@ start_app() {
   sleep 0.2
   if ! kill -0 "$app_pid" 2>/dev/null; then
     log "ERROR: app failed to start (pid=$app_pid exited immediately)"
-    rm -f "$STATE_DIR/app.pid" 2>/dev/null || true
     return 1
   fi
   
@@ -207,6 +205,33 @@ start_app() {
   return 0
 }
 
+# True if the process, or anything in its session, still runs. Zombies do not count
+app_alive() {
+  ps -eo pid=,sid=,stat= | awk -v id="$1" '($1 == id || $2 == id) && $3 !~ /^Z/ { found = 1 } END { exit !found }'
+}
+
+# Print the PID of the app if it, or anything it started, still runs
+app_session() {
+  live_pid app && return
+  
+  # The app itself is dead. By now its PID may be the session of somebody else: look for our mark
+  local pid member
+  pid=$(cat "$STATE_DIR/app.pid" 2>/dev/null || true)
+  [ -n "$pid" ] || return 1
+  for member in $(pgrep -s "$pid" || true); do
+    if grep -qzFx "WAPPMAN_APP_STATE_DIR=$STATE_DIR" "/proc/$member/environ" 2>/dev/null; then
+      echo "$pid"
+      return
+    fi
+  done
+  return 1
+}
+
+# Versions before 1.2.0 did not give the app its own session: then only the app gets the signal
+signal_app() {
+  pkill "-$1" -s "$2" 2>/dev/null || kill "-$1" "$2" 2>/dev/null || true
+}
+
 stop_app() {
   local pid_file="$STATE_DIR/app.pid"
   
@@ -216,7 +241,7 @@ stop_app() {
   fi
   
   local pid
-  pid=$(live_pid app || true)
+  pid=$(app_session || true)
   
   if [ -z "$pid" ]; then
     rm -f "$pid_file" 2>/dev/null || true
@@ -225,24 +250,20 @@ stop_app() {
   fi
   
   log "stopping app (pid=$pid)"
-  kill "$pid" 2>/dev/null || true
+  signal_app TERM "$pid"
   
   local waited=0
-  while [ "$waited" -lt "$STOP_TIMEOUT" ]; do
-    if ! kill -0 "$pid" 2>/dev/null; then
-      log "app stopped gracefully after ${waited}s"
-      rm -f "$pid_file" 2>/dev/null || true
-      write_state app "STATUS=stopped" "PID="
-      return 0
-    fi
+  while [ "$waited" -lt "$STOP_TIMEOUT" ] && app_alive "$pid"; do
     sleep 1
     waited=$((waited + 1))
   done
   
-  if kill -0 "$pid" 2>/dev/null; then
+  if app_alive "$pid"; then
     log "force killing app (pid=$pid, timeout after ${STOP_TIMEOUT}s)"
-    kill -9 "$pid" 2>/dev/null || true
+    signal_app KILL "$pid"
     sleep 0.5
+  else
+    log "app stopped gracefully after ${waited}s"
   fi
   
   rm -f "$pid_file" 2>/dev/null || true

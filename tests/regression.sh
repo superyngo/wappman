@@ -359,4 +359,118 @@ export MY_URL
 SUCCESS_CHECK_COMMAND='test \"\$MY_URL\" = ok'"
 check "T9: the success check sees exported config variables" run start d
 
+# The app is a wrapper script: the real program is its child, which notes a stop signal in $tmp/term.
+wrapper_app() { # how the wrapper runs $tmp/child, shell code at the start of the child
+    printf '#!/bin/bash\n%s\n' "$1" >"$tmp/app"
+    cat >"$tmp/child" <<CHILD
+#!/bin/bash
+trap 'echo x >>"$tmp/term"; exit' TERM
+${2:-}
+while :; do sleep 0.2; done
+CHILD
+    chmod +x "$tmp/child"
+}
+children() { pgrep -fc "$tmp/child" || true; }
+
+new_case T7
+wrapper_app "$tmp/child
+true"
+service a RESTART_MIN_INTERVAL=0
+run start a
+run restart-app a
+check "T7: restart-app leaves one child" is "$(children)" 1
+run stop a
+check "T7: stop leaves no child of a wrapper script" is "$(children)" 0
+check "T7: the children were asked to stop" is "$(cat "$tmp/term" 2>/dev/null | wc -l)" 2
+
+new_case T7-group
+wrapper_app "timeout 100 $tmp/child"
+service a
+run start a
+run stop a
+check "T7: stop finds a child with its own process group" is "$(children)" 0
+
+new_case T7-stubborn
+wrapper_app "$tmp/child & wait" "trap '' TERM"
+service a STOP_TIMEOUT=1
+run start a
+run stop a
+check "T7: a child that ignores the stop signal is killed" is "$(children)" 0
+
+new_case T7-crash
+wrapper_app "$tmp/child & wait"
+service a "HEALTH_CHECK_INTERVAL=1
+RESTART_MIN_INTERVAL=0"
+run start a
+first="$(pid_of a)"
+kill -9 "$first"
+restarted() { [ "$(pid_of a)" != "$first" ] && runs a; }
+check "T7: the health checker restarts a dead wrapper" wait_for 10 restarted
+check "T7: its old child is gone" is "$(children)" 1
+run stop a
+
+new_case T7-dead-wrapper
+wrapper_app "$tmp/child & wait"
+service a
+run start a
+kill -9 "$(pid_of a)"
+check "T7: clean refuses while a child is left" not run clean a
+run start a
+check "T7: start removes the child of a dead wrapper" is "$(children)" 1
+kill -9 "$(pid_of a)"
+run stop a
+check "T7: stop finds the child of a dead wrapper" is "$(children)" 0
+check "T7: and counts it" grep -q 'Stopped 1 component' "$tmp/out"
+
+new_case T7-exits
+wrapper_app "$tmp/child &"
+service a CRASH_RESTART_MAX=1
+run start a
+check "T7: a failed start leaves no child" is "$(children)" 0
+
+# app.pid holds the ID of a dead process, whose session now belongs to somebody else
+new_case T7-stranger
+wrapper_app true
+service a
+run start a
+setsid bash -c "'$tmp/child' & wait" &
+stranger=$!
+disown
+sleep 0.5
+echo "$stranger" >"$(state a)/app.pid"
+kill -9 "$stranger"
+run stop a
+check "T7: stop leaves a stranger's process alone" is "$(children)" 1
+pkill -9 -f "$tmp/child"
+
+# Older versions start the app in the session of the shell that called them
+new_case T7-upgrade
+service a
+run start a
+run stop a
+setsid bash -c "('$tmp/app' & echo \$! >'$(state a)/app.pid'); sleep 100" &
+caller=$!
+victims+=("$caller")
+sleep 0.5
+rm -f "$(state a)/app.id"
+pid="$(pid_of a)"
+run stop a
+check "T7: stop ends an app started by an older version" not alive "$pid"
+check "T7: but not the shell that started it" alive "$caller"
+
+for command in restart restart-app; do
+    new_case "T7-self-$command"
+    counting_app "[ \"\$(wc -l <'$tmp/starts')\" -gt 1 ] || { sleep 1; '$wappman' $command a >'$tmp/self' 2>&1; }"
+    service a RESTART_MIN_INTERVAL=0
+    run start a
+    started_twice() { [ "$(starts)" = 2 ] && runs a; }
+    check "T7: an app can $command itself" wait_for 10 started_twice
+done
+
+new_case T7-no-shebang
+printf '[[ $1 == "x y" ]] && while :; do sleep 0.2; done\n' >"$tmp/app"
+service a "APP_ARGS='\"x y\"'"
+run start a
+check "T7: a script without #! still runs in bash" runs a
+
 exit "$failed"

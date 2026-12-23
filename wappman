@@ -17,6 +17,15 @@
 
 set -euo pipefail
 
+# Called by an app that wappman manages: leave its session, or stopping the app would end this command too.
+# With a terminal, this is a session of its own already.
+if [ -n "${WAPPMAN_APP_STATE_DIR:-}" ]; then
+  unset WAPPMAN_APP_STATE_DIR
+  if [ "$(ps -o tty= -p $$ | tr -d ' ')" = "?" ]; then
+    exec setsid --wait "$BASH" "$0" "$@"
+  fi
+fi
+
 # ============================================================================
 # Path Resolution & Module Loading
 # ============================================================================
