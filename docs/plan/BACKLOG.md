@@ -13,7 +13,6 @@ Effort: S is one function or file, M is several.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| T18 | 2026-12-23 | 2026-12-23 | P2 | M5: A file change within the minimum interval is lost | `lib/app.sh` `restart_app`; `lib/watcher.sh` `start_inotify_watcher` | M | The app ends up restarted after the last change |
 | T22 | 2026-12-23 | 2026-12-23 | P2 | M9: Configs and logs are world-readable; APP_ARGS is logged | `lib/config.sh` `create_config_template`; `lib/log.sh` `log`; `lib/app.sh` `start_app` | S | New configs and logs are 0600; arguments are not logged |
 | T24 | 2026-12-23 | 2026-12-23 | P2 | M11: Release workflow hides copy errors, has a dead notes fallback, and a movable action tag | `.github/workflows/release.yml` `create-release` | S | Missing file or empty notes fails the job; action pinned to a commit |
 | T30 | 2026-12-23 | 2026-12-23 | P3 | L6: Hook running, process stopping and rotated-log patterns are duplicated | `lib/hooks.sh`; `lib/app.sh`; `lib/commands.sh` | M | One hook runner and one stop routine |
@@ -76,3 +75,4 @@ that would promote it to Open, and the date it was last re-read.
 | T25 | L1: README install steps do not match the archive and folder names | `README.md` Method 3, checked with the published v1.2.3 archive |
 | T26 | L2: README lists a `starting` state and automatic log rotation that do not exist | `README.md` Features and Service States |
 | T29 | L5: Dead functions, unused variables, a duplicated line | Removed from `lib/app.sh`, `lib/hooks.sh`, `lib/config.sh` and `lib/commands.sh` |
+| T18 | M5: A file change within the minimum interval is lost | `lib/watcher.sh` `start_inotify_watcher` keeps the restart until the interval has passed; `tests/regression.sh` T18 |

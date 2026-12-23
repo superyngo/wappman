@@ -1,9 +1,9 @@
 #!/bin/bash
 # lib/watcher.sh - File watcher (inotify) background process
 #
-# Provides: build_watch_paths(), start_inotify_watcher()
-# Depends on: log(), write_state(), restart_app(),
-#             WATCH_FILES, RESTART_FILE, STATE_DIR (globals)
+# Provides: build_watch_paths(), watched_content(), start_inotify_watcher()
+# Depends on: log(), write_state(), restart_app(), started_recently(),
+#             WATCH_FILES, RESTART_FILE, STATE_DIR, RESTART_MIN_INTERVAL (globals)
 
 build_watch_paths() {
   WATCH_PATHS=()
@@ -65,6 +65,11 @@ build_watch_paths() {
   return 0
 }
 
+# A checksum of the watched files
+watched_content() {
+  cat -- "${WATCH_FILES_ARRAY[@]}" 2>/dev/null </dev/null | cksum
+}
+
 start_inotify_watcher() {
   mkdir -p "$(dirname "$MANAGER_LOG_FILE")"
   # Own process group (set -m), or closing the terminal that ran wappman would end the monitor.
@@ -78,54 +83,79 @@ start_inotify_watcher() {
     
     local events_triggered=0
     
+    # Why a restart is due, if one is; the interval may still hold it back
+    local due=""
+    # What the app has read, as far as we know; empty if we do not
+    local seen
+    seen=$(watched_content)
+    
     # Start inotifywait and capture its output
     inotifywait -m \
       -e close_write -e moved_to -e delete_self \
-      --format '%w%f|%e' \
-      "${WATCH_PATHS[@]}" 2>&1 | while IFS='|' read -r path ev; do
+      --timefmt '%s' --format '%T|%w%f|%e' \
+      "${WATCH_PATHS[@]}" 2>&1 | while true; do
       
-      # Skip inotify info messages
-      [[ "$path" =~ ^Watches\ established ]] && continue
+      local rc=0 time="" path="" ev=""
+      IFS='|' read -r ${due:+-t 1} time path ev || rc=$?
+      # Above 128: nothing new within the second
+      [ "$rc" -eq 0 ] || [ "$rc" -gt 128 ] || break
       
-      local should_restart=false
       local reason=""
-      
-      # Check restart file
       if [ -n "${RESTART_FILE:-}" ] && [ "$path" = "$RESTART_FILE" ]; then
-        should_restart=true
         reason="restart_file"
-      fi
-      
-      # Check watched files
-      if ! $should_restart; then
+      else
+        local f
         for f in "${WATCH_FILES_ARRAY[@]}"; do
-          if [ "$path" = "$f" ]; then
-            should_restart=true
-            reason="file_change:$(basename "$path")"
-            break
-          fi
+          [ "$path" != "$f" ] || reason="file_change:$(basename "$path")"
         done
       fi
       
-      if $should_restart; then
-        log "inotify: $path ($ev) -> restart"
+      if [ -n "$reason" ]; then
         events_triggered=$((events_triggered + 1))
         write_state inotify \
           "EVENTS_TRIGGERED=$events_triggered" \
-          "LAST_EVENT_TIME=$(date +%s)" \
+          "LAST_EVENT_TIME=$time" \
           "LAST_EVENT_PATH=$path"
         
-        # Always attempt restart, even if app is in crashed state
-        # Use || true to prevent subshell exit on failure due to set -e
-        restart_app "$reason" || [ "$?" -eq 3 ] || {
-          log "inotify: restart attempt failed, but continuing to monitor"
-        }
-        
-        # Clean up restart file
-        if [ "$reason" = "restart_file" ]; then
-          rm -f "$RESTART_FILE" 2>/dev/null || true
+        # Events wait here while a restart runs: the app may have started after this one
+        if [ "$time" -lt "$(stat -c %Y "$STATE_DIR/app.pid" 2>/dev/null || echo 0)" ]; then
+          log "inotify: $path ($ev) -> no restart, the app was started after that"
+          seen=""
+          [ "$reason" != "restart_file" ] || rm -f "$RESTART_FILE" 2>/dev/null || true
+          continue
         fi
+        
+        if started_recently; then
+          log "inotify: $path ($ev) -> restart once ${RESTART_MIN_INTERVAL}s have passed since the last start"
+          [ "$reason" = "restart_file" ] || reason="postponed_$reason"
+        else
+          log "inotify: $path ($ev) -> restart"
+        fi
+        [ "$due" = "restart_file" ] || due="$reason"
       fi
+      
+      if [ -z "$due" ] || started_recently; then
+        continue
+      fi
+      
+      # An app that writes its own file at every start must not be restarted forever
+      local content
+      content=$(watched_content)
+      if [[ "$due" = postponed_* ]] && [ "$content" = "$seen" ]; then
+        log "inotify: no restart, the watched files are as they were at the last one"
+        due=""
+        continue
+      fi
+      due="${due#postponed_}"
+      seen="$content"
+      
+      # Always attempt restart, even if app is in crashed state
+      rc=0
+      restart_app "$due" || rc=$?
+      [ "$rc" -ne 3 ] || continue
+      [ "$rc" -eq 0 ] || log "inotify: restart attempt failed, but continuing to monitor"
+      [ "$due" != "restart_file" ] || rm -f "$RESTART_FILE" 2>/dev/null || true
+      due=""
     done
   ) </dev/null >>"$MANAGER_LOG_FILE" 2>&1 9>&- &
   set +m

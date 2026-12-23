@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-23
+
+**After upgrading, run `wappman restart-monitor <name>` for each running service with file watching.**
+
+#### Fixed
+
+- A watched file or `RESTART_FILE` changed within `RESTART_MIN_INTERVAL` of the last start now restarts the app once the
+  interval has passed. The change used to be ignored, so the app kept the old content. Several changes give one restart.
+  An app that writes new content to its own watched file after every start is now restarted again and again; the interval
+  used to hide that. If it writes the same content each time, it is not.
+
 ## [1.2.4] - 2026-12-23
 
 **After upgrading, run `wappman restart-monitor <name>` for each running service with a health check or file watching.**

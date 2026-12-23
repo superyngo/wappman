@@ -793,4 +793,63 @@ check "T21: state keeps a value with &" keeps_value 'a&b'
 check "T21: state keeps a value with |" keeps_value 'a|b'
 check "T21: state keeps a value with a backslash" keeps_value 'a\1b\n'
 
+# The app notes what is in the watched file at each start
+reader() { # extra config lines, shell code run at each start
+    echo v1 >"$tmp/watched"
+    counting_app "cat '$tmp/watched' >>'$tmp/read'
+${2:-}"
+    service a "WATCH_FILES=$tmp/watched
+RESTART_FILE=$tmp/trigger
+$1"
+    run start a
+    sleep 0.5
+}
+has_read() { is "$(paste -sd' ' "$tmp/read")" "$1"; }
+
+new_case T18
+reader "RESTART_MIN_INTERVAL=3
+RESTART_COMMAND='echo x >>$tmp/hook'"
+for i in 2 3 4; do echo "v$i" >"$tmp/watched"; sleep 0.2; done
+check "T18: a change within the minimum interval restarts the app later" wait_for 10 has_read "v1 v4"
+sleep 1
+echo x >"$tmp/trigger"
+sleep 0.5
+check "T18: a restart file stays until its restart" test -e "$tmp/trigger"
+check "T18: a restart file within the interval restarts the app later" wait_for 10 has_read "v1 v4 v4"
+check "T18: the restart file is gone after that" wait_for 5 not test -e "$tmp/trigger"
+sleep 4
+check "T18: several changes give one restart" has_read "v1 v4 v4"
+check "T18: and run RESTART_COMMAND once" is "$(hooks)" 2
+echo v5 >"$tmp/watched"
+wait_for 10 has_read "v1 v4 v4 v5"
+sleep 0.5
+echo v6 >"$tmp/watched"
+sleep 0.5
+run stop a
+sleep 4
+check "T18: stop also ends a restart that waits" has_read "v1 v4 v4 v5"
+
+new_case T18-delay
+reader "RESTART_MIN_INTERVAL=3
+RESTART_DELAY=2"
+sleep 3
+echo v2 >"$tmp/watched"
+sleep 1
+echo v3 >"$tmp/watched"
+wait_for 10 has_read "v1 v3"
+sleep 7
+check "T18: a change that the app has already read gives no second restart" has_read "v1 v3"
+echo v4 >"$tmp/watched"
+sleep 1
+echo v5 >"$tmp/watched"
+wait_for 10 has_read "v1 v3 v5"
+sleep 1
+echo v4 >"$tmp/watched"
+check "T18: going back to the content before that restarts the app" wait_for 10 has_read "v1 v3 v5 v4"
+
+new_case T18-own
+reader "RESTART_MIN_INTERVAL=2" "(sleep 1; echo own >'$tmp/watched') &"
+sleep 10
+check "T18: an app that writes its own watched file is not restarted forever" has_read "v1 own"
+
 exit "$failed"
