@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Shellcheck and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # The excluded codes cover the existing warnings.
+      - name: Shellcheck
+        run: shellcheck -S warning -e SC1090,SC2034,SC2155 wappman lib/*.sh test.sh tests/*.sh
+
+      - name: Smoke test
+        run: tests/smoke.sh

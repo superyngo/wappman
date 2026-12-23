@@ -9,8 +9,12 @@ permissions:
   contents: write
 
 jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
   create-release:
     name: Create Release
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -39,6 +43,13 @@ jobs:
           mv "${ARCHIVE_NAME}" "${GITHUB_WORKSPACE}/"
 
           echo "ARCHIVE_NAME=${ARCHIVE_NAME}" >> $GITHUB_ENV
+
+      - name: Smoke test the packed archive
+        timeout-minutes: 5
+        run: |
+          mkdir /tmp/unpacked
+          tar -xzf "${ARCHIVE_NAME}" -C /tmp/unpacked
+          tests/smoke.sh "/tmp/unpacked/wappman-${{ steps.extract_version.outputs.VERSION }}/wappman"
 
       - name: Generate SHA256 checksum
         run: |

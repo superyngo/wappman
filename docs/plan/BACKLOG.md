@@ -24,7 +24,6 @@ Effort: S is one function or file, M is several.
 | T10 | 2026-12-23 | 2026-12-23 | P1 | H6: `start` hangs a caller that reads its output | `lib/health.sh` `start_health_checker`; `lib/watcher.sh` `start_inotify_watcher` | S | `wappman start x \| cat` returns |
 | T11 | 2026-12-23 | 2026-12-23 | P1 | H7: `del` can remove shared folders (service named `logs`, custom STATE_DIR) | `lib/commands.sh` `cmd_del` | S | `del` removes only the files of that service |
 | T12 | 2026-12-23 | 2026-12-23 | P2 | H8: macOS is claimed but broken; decided Linux-only | `README.md` Overview, Requirements; `lib/config.sh` `preflight_check` | S | README (both languages) says Linux-only with a true minimum bash version |
-| T13 | 2026-12-23 | 2026-12-23 | P0 | H9: No tests; releases publish unchecked | `.github/workflows/release.yml`; `test.sh` | S | CI runs shellcheck and a config-then-start test, and a release needs both to pass |
 | T14 | 2026-12-23 | 2026-12-23 | P2 | M1: `restart-app all` reports success after a failed restart | `lib/commands.sh` `cmd_restart_app` | S | Failure is printed and exit code is non-zero |
 | T15 | 2026-12-23 | 2026-12-23 | P2 | M2: `restart-app` inside the minimum interval does nothing, reports success, and runs the hook | `lib/app.sh` `restart_app` | S | A skipped restart says so and does not run RESTART_COMMAND |
 | T16 | 2026-12-23 | 2026-12-23 | P2 | M3: One failed preflight aborts the rest of `start all` | `lib/config.sh` `preflight_check` | S | Remaining services still start |
@@ -70,3 +69,4 @@ that would promote it to Open, and the date it was last re-read.
 
 | ID | Finding | Closed by |
 |---|---|---|
+| T13 | H9: No tests; releases publish unchecked | `.github/workflows/ci.yml` and `tests/smoke.sh`, first used by v1.0.7 |

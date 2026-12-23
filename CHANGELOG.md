@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-12-23
 
+- ci: gate releases on shellcheck and a smoke test (`tests/smoke.sh`, `.github/workflows/ci.yml`); the release
+  workflow also runs the smoke test on the packed archive before publishing (BACKLOG T13)
 - docs: record the 2026-12-23 code audit with its repro scripts (`docs/audit/2026-12-23-code-audit.md`), file its 31
   findings as BACKLOG T1–T31, and record two decisions: Linux-only, and crash count reset after 60 s (configurable)
 
