@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-23
+
+#### Known issues
+
+- `restart-monitor` while a restart waits for `RESTART_MIN_INTERVAL` forgets that restart. Save the watched file again (T36).
+
 ## [1.2.5] - 2026-12-23
 
 **After upgrading, run `wappman restart-monitor <name>` for each running service with file watching.**

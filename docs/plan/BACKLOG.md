@@ -8,7 +8,7 @@ last checked against the tree — not when it was opened.
 ## Open
 
 T1–T31 come from the [2026-12-23 code audit](../audit/2026-12-23-code-audit.md), whose finding ID opens each row.
-T32 was found while fixing T3, T33 and T34 while fixing T10, T35 while fixing T15.
+T32 was found while fixing T3, T33 and T34 while fixing T10, T35 while fixing T15, T36 while fixing T18.
 Effort: S is one function or file, M is several.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
@@ -19,6 +19,7 @@ Effort: S is one function or file, M is several.
 | T31 | 2026-12-23 | 2026-12-23 | P3 | L7: No `--version` | `wappman` `main` | S | `wappman --version` prints the release version |
 | T34 | 2026-12-23 | 2026-12-23 | P2 | The app and monitors keep other open files of the caller: a pipe on fd 3 hangs, a `flock` stays held | `lib/app.sh` `launch_app`; `lib/health.sh` `start_health_checker`; `lib/watcher.sh` `start_inotify_watcher` | S | A lock held by the caller of `start` is free once the caller ends |
 | T35 | 2026-12-23 | 2026-12-23 | P3 | Several `restart-app` at the same moment restart the app once, but each runs RESTART_COMMAND | `lib/app.sh` `restart_app` | M | The hook runs once per restart, and can still call wappman |
+| T36 | 2026-12-23 | 2026-12-23 | P3 | `restart-monitor` while a restart waits for the minimum interval forgets that restart, so the app keeps the old file content | `lib/watcher.sh` `start_inotify_watcher`; `lib/commands.sh` `cmd_restart_monitor` | S | After a change within the interval and `restart-monitor`, the app still restarts once the interval has passed |
 
 ## Pending verification
 
