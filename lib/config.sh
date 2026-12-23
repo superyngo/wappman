@@ -30,6 +30,7 @@ load_config() {
   SUCCESS_CHECK_COMMAND="${SUCCESS_CHECK_COMMAND:-}"
   SUCCESS_CHECK_DELAY="${SUCCESS_CHECK_DELAY:-${RESTART_DELAY}}"
   CRASH_RESTART_MAX="${CRASH_RESTART_MAX:-0}"
+  CRASH_RESET_AFTER="${CRASH_RESET_AFTER:-60}"
   CRASH_COMMAND="${CRASH_COMMAND:-}"
   RESTART_COMMAND="${RESTART_COMMAND:-}"
   LOG_RETAIN_DAYS="${LOG_RETAIN_DAYS:-7}"
@@ -131,10 +132,15 @@ SUCCESS_CHECK_COMMAND=""
 SUCCESS_CHECK_DELAY=""
 
 # crash嘗試重啟次數 (選填，0 表示無限制)
+# 0 時會在每次健康檢查時再試一次，因此需要啟用健康檢查 (HEALTH_CHECK_INTERVAL 大於 0)
 CRASH_RESTART_MAX=0
+
+# 應用程式持續運行多久後，將 crash 重啟次數歸零 (秒)
+CRASH_RESET_AFTER=60
 
 # 應用程式被標記為 crash 時執行的命令 (選填，留空表示不執行)
 # 此命令會在 app 被標記為 crashed 狀態時執行
+# CRASH_RESTART_MAX=0 時不會放棄重試，因此在每次故障的首次重啟失敗後執行一次
 # 可用於發送通知、記錄事件、觸發告警等
 # 範例: CRASH_COMMAND='curl -X POST https://hooks.slack.com/... -d "wappman crashed"'
 # 環境變數可用: WAPPMAN_CRASH_REASON, WAPPMAN_CRASH_COUNT, WAPPMAN_APP_EXEC

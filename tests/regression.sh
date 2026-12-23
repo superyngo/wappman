@@ -245,4 +245,96 @@ check "T6: a crash hook can start the service again" is "$(cat "$tmp/hook" 2>/de
 check "T6: the service started by the hook runs" is "$(copies)" 1
 check "T6: the service started by the hook has a health checker" alive "$(pid_of a health)"
 
+new_case T5-unlimited
+counting_app
+service a "HEALTH_CHECK_INTERVAL=1
+RESTART_MIN_INTERVAL=0
+CRASH_RESTART_MAX=0
+CRASH_COMMAND='echo x >>$tmp/hook'"
+run start a
+touch "$tmp/bad"
+kill "$(pid_of a)"
+sleep 8
+check "T5: 0 keeps retrying" test "$(starts)" -ge 5
+check "T5: the crash hook runs once per outage" is "$(hooks)" 1
+run status all
+check "T5: status all shows restarting" grep -Eq '^a .*restarting' "$tmp/out"
+rm "$tmp/bad"
+check "T5: 0 recovers when the app can start again" wait_for 5 runs a
+touch "$tmp/bad"
+kill "$(pid_of a)"
+sleep 2
+run stop a
+check "T5: stop works while retrying" not alive "$(pid_of a health)"
+was="$(starts)"
+sleep 2
+check "T5: no more retries after stop" is "$(starts)" "$was"
+
+new_case T5-start
+counting_app
+service a "HEALTH_CHECK_INTERVAL=1
+RESTART_MIN_INTERVAL=0
+CRASH_COMMAND='echo x >>$tmp/hook'"
+touch "$tmp/bad"
+check "T5: start reports an app that does not start" not run start a
+check "T5: the hook runs once for a failed start" is "$(hooks)" 1
+rm "$tmp/bad"
+check "T5: a failed start is retried in the background" wait_for 5 runs a
+
+new_case T5-no-health
+counting_app
+service a
+touch "$tmp/bad"
+run start a
+check "T5: without health checks a failed start is final" status_is crashed
+
+# Dies 1 s after each start. The second interval is longer than CRASH_RESET_AFTER: the time until the health check
+# notices must not count as uptime.
+for interval in 1 3; do
+    new_case "T5-limit-$interval"
+    counting_app "sleep 0.7; exit 1"
+    service a "HEALTH_CHECK_INTERVAL=$interval
+RESTART_MIN_INTERVAL=0
+CRASH_RESTART_MAX=2
+CRASH_RESET_AFTER=2
+RESTART_COMMAND='echo x >>$tmp/restarts'
+CRASH_COMMAND='echo x >>$tmp/hook'"
+    run start a
+    check "T5: an app that dies slowly ends as crashed (interval $interval)" wait_for 15 status_is crashed
+    check "T5: it was restarted twice (interval $interval)" is "$(starts)" 3
+    sleep 1
+    check "T5: it runs the crash hook once (interval $interval)" is "$(hooks)" 1
+    check "T5: it runs RESTART_COMMAND once per restart (interval $interval)" is "$(wc -l <"$tmp/restarts")" 2
+done
+
+new_case T5-reset
+counting_app
+service a "HEALTH_CHECK_INTERVAL=1
+RESTART_MIN_INTERVAL=0
+CRASH_RESTART_MAX=1
+CRASH_RESET_AFTER=2"
+run start a
+for _ in 1 2 3; do
+    kill "$(pid_of a)"
+    sleep 6
+done
+check "T5: the count resets after a stable time" is "$(starts)" 4
+check "T5: the app still runs" runs a
+
+new_case T5-first-start
+counting_app
+service a "CRASH_RESTART_MAX=2"
+touch "$tmp/bad"
+run start a
+check "T5: start makes one attempt and two retries" is "$(starts)" 3
+
+new_case T32
+counting_app
+service a "CRASH_RESTART_MAX=2
+SUCCESS_CHECK_COMMAND=false
+CRASH_COMMAND='echo x >>$tmp/hook'"
+run start a
+check "T32: a failing success check runs the crash hook once" is "$(hooks)" 1
+check "T32: after all retries" is "$(starts)" 3
+
 exit "$failed"

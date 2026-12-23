@@ -4,7 +4,7 @@
 # Provides: start_health_checker()
 # Depends on: log(), read_state(), write_state(), restart_app(),
 #             with_lock(), live_pid(), save_pid(),
-#             STATE_DIR, HEALTH_CHECK_INTERVAL (globals)
+#             STATE_DIR, HEALTH_CHECK_INTERVAL, CRASH_RESET_AFTER (globals)
 
 # One look at the app, under the lock. Returns 0 if it runs, 1 if it is down, 2 if it was given up
 check_app() {
@@ -13,7 +13,18 @@ check_app() {
     write_state health "STATUS=stopped" "PID="
     return 2
   fi
-  live_pid app > /dev/null
+  live_pid app > /dev/null || return 1
+  
+  # Forget earlier crashes once the app has been up long enough. Only an app seen alive proves that:
+  # one that is found dead may have died long before this check
+  if [ -n "$(read_state app CRASH_ALERTED)" ] || [ "$(read_state app CRASH_RESTART_COUNT)" != 0 ]; then
+    local start_time
+    start_time=$(read_state app START_TIME)
+    if [ "$(( $(date +%s) - ${start_time:-0} ))" -ge "$CRASH_RESET_AFTER" ]; then
+      write_state app "CRASH_RESTART_COUNT=0" "CRASH_ALERTED="
+      log "health check: app is stable, crash count reset"
+    fi
+  fi
 }
 
 start_health_checker() {

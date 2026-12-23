@@ -13,7 +13,6 @@ Effort: S is one function or file, M is several.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| T5 | 2026-12-23 | 2026-12-23 | P1 | H1: CRASH_RESTART_MAX: 0 gives up after one retry, N never limits an app that dies slowly | `lib/app.sh` `handle_failed_app_start`, `restart_app` | M | 0 retries without limit; N stops after N; count resets after 60 s up, configurable |
 | T7 | 2026-12-23 | 2026-12-23 | P1 | H3: `stop` leaves child processes running | `lib/app.sh` `start_app`, `stop_app`; `lib/commands.sh` `cmd_stop` | M | No child of a wrapper script survives `stop` |
 | T8 | 2026-12-23 | 2026-12-23 | P1 | H4: `log-rotate` disconnects a running app from its log | `lib/commands.sh` `cmd_log_rotate` | S | App output reaches the current log after rotation |
 | T9 | 2026-12-23 | 2026-12-23 | P1 | H5: SUCCESS_CHECK_COMMAND has no timeout and `exit` in it ends wappman | `lib/hooks.sh` `execute_post_start_command` | S | `exit 1` and a hanging check both count as a failed check |
@@ -37,7 +36,6 @@ Effort: S is one function or file, M is several.
 | T29 | 2026-12-23 | 2026-12-23 | P3 | L5: Dead functions, unused variables, a duplicated line | `lib/app.sh` `shutdown_on_crash`, `shutdown_all`; `lib/hooks.sh` `execute_post_start_command` | S | Removed |
 | T30 | 2026-12-23 | 2026-12-23 | P3 | L6: Hook running, process stopping and rotated-log patterns are duplicated | `lib/hooks.sh`; `lib/app.sh`; `lib/commands.sh` | M | One hook runner and one stop routine |
 | T31 | 2026-12-23 | 2026-12-23 | P3 | L7: No `--version` | `wappman` `main` | S | `wappman --version` prints the release version |
-| T32 | 2026-12-23 | 2026-12-23 | P2 | A failing SUCCESS_CHECK_COMMAND runs CRASH_COMMAND before the retries, and again if they all fail | `lib/app.sh` `start_app`, `restart_app`; `lib/commands.sh` `cmd_start` | S | The hook runs once, and only after the retries fail |
 
 ## Pending verification
 
@@ -72,3 +70,5 @@ that would promote it to Open, and the date it was last re-read.
 | T3 | C3: Health checker kills itself on a failed restart, so CRASH_COMMAND never runs | The health checker no longer kills itself and cleans up before it exits; `tests/regression.sh` T3 |
 | T4 | C4: A stale PID file makes `stop` kill an unrelated process | PIDs are checked against a recorded boot ID and start time (`lib/status.sh` `live_pid`); `tests/regression.sh` T4 |
 | T6 | H2: No locking: concurrent restarts leave untracked app copies | One `flock` per service (`lib/state.sh` `with_lock`); state files have a temp name per process; `tests/regression.sh` T6 |
+| T5 | H1: CRASH_RESTART_MAX: 0 gives up after one retry, N never limits an app that dies slowly | Restarts are counted before each attempt and forgotten only after `CRASH_RESET_AFTER` seconds up (`lib/health.sh` `check_app`); with 0 the health checker keeps retrying; `tests/regression.sh` T5 |
+| T32 | A failing SUCCESS_CHECK_COMMAND runs CRASH_COMMAND before the retries, and again if they all fail | Closed with T5: only the callers of `start_app` run the hook; `tests/regression.sh` T32 |

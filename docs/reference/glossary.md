@@ -12,6 +12,8 @@ environment variables.
 _Avoid_: Callback.
 
 **Crash**:
-A service state reached when its process exits unexpectedly or fails its success check, up to
-`CRASH_RESTART_MAX` restart attempts.
+The state (`crashed`) of a service whose process exited unexpectedly or failed its success check, after
+`CRASH_RESTART_MAX` automatic restarts. The count goes back to 0 once the process has been up for
+`CRASH_RESET_AFTER` seconds. With `CRASH_RESTART_MAX=0` and health checks on, a service is never crashed: it is
+`restarting` until it starts again.
 _Avoid_: —

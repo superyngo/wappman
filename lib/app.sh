@@ -1,7 +1,8 @@
 #!/bin/bash
 # lib/app.sh - Application lifecycle management
 #
-# Provides: get_args_array(), start_app(), stop_app(), restart_app(),
+# Provides: get_args_array(), keeps_retrying(), crash_limit_reached(),
+#           start_app(), stop_app(), restart_app(),
 #           handle_failed_app_start(), ensure_monitors_running(),
 #           ensure_inotify_running(), shutdown_on_crash(), shutdown_all()
 # Depends on: log(), read_state(), write_state(), init_state_dir(),
@@ -19,9 +20,22 @@ get_args_array() {
   fi
 }
 
+# True if a failure is never final: no limit, and a health checker to make the next attempt
+keeps_retrying() {
+  [ "$CRASH_RESTART_MAX" -eq 0 ] && [ "${HEALTH_CHECK_INTERVAL:-0}" -gt 0 ]
+}
+
+# True if the health checker has used up CRASH_RESTART_MAX
+crash_limit_reached() {
+  local count
+  count=$(read_state app CRASH_RESTART_COUNT)
+  [ "$CRASH_RESTART_MAX" -gt 0 ] && [ "${count:-0}" -ge "$CRASH_RESTART_MAX" ]
+}
+
 # Unified failure restart handler (completely independent of health check)
 # This function handles all restart attempts within CRASH_RESTART_MAX limit
-# Health check only monitors successfully started apps, not failed ones
+# The caller passes how many restarts were already used. The count is not reset on success:
+# check_app does that once the app has been up for CRASH_RESET_AFTER seconds
 # Returns 0 if app started successfully, 1 if all attempts failed
 handle_failed_app_start() {
   local reason="${1:-unknown}"
@@ -33,11 +47,10 @@ handle_failed_app_start() {
   local crash_count=$initial_crash_count
   local max_attempts=$CRASH_RESTART_MAX
   
-  # If CRASH_RESTART_MAX is 0 (unlimited), try once in this flow
-  # Health check won't help since we only attach it to successful apps
+  # If CRASH_RESTART_MAX is 0 (unlimited), retry at most once here. The health checker makes the other
+  # attempts, one per check: a loop would hold the lock, and stop could never get it
   if [ "$max_attempts" -eq 0 ]; then
-    max_attempts=$((initial_crash_count + 1))
-    log "failure-restart: CRASH_RESTART_MAX=0, attempting 1 retry in this flow"
+    max_attempts=1
   fi
   
   # Attempt restarts within the limit
@@ -109,7 +122,6 @@ handle_failed_app_start() {
     
     # Success!
     log "failure-restart: app started successfully after $crash_count attempt(s)"
-    write_state app "CRASH_RESTART_COUNT=0"  # Reset on success
     return 0
   done
   
@@ -188,9 +200,7 @@ start_app() {
   
   # 執行啟動後驗證命令
   if ! execute_post_start_command "initial_start"; then
-    log "ERROR: post-start verification failed, marking app as crashed"
-    write_state app "STATUS=crashed" "CRASH_RESTART_COUNT=1"
-    execute_crash_command "post_start_verification_failed" "1"
+    log "ERROR: post-start verification failed"
     return 1
   fi
   
@@ -250,7 +260,9 @@ restart_app() {
   [ "$reason" != "health_check" ] || wait="-n"
   
   # Execute restart command hook before restarting
-  execute_restart_command "$reason"
+  if [ "$reason" != "health_check" ] || ! crash_limit_reached; then
+    execute_restart_command "$reason"
+  fi
   
   with_lock "$wait" restart_app_locked "$reason" || rc=$?
   
@@ -266,7 +278,7 @@ restart_app() {
   [ "$rc" -eq 0 ]
 }
 
-# Returns 2 if the app is now crashed
+# Returns 2 if the restart failed and the crash hook has to run, 1 if it failed without that
 restart_app_locked() {
   local reason="$1"
   
@@ -293,24 +305,25 @@ restart_app_locked() {
     return 0
   fi
   
+  # Only restarts by the health checker count as crash restarts; any other one is a new opportunity
+  local crash_count=0
+  local limit_reached=false
+  if [[ "$reason" == "health_check" ]]; then
+    crash_count=$(read_state app CRASH_RESTART_COUNT)
+    crash_count=${crash_count:-0}
+    if crash_limit_reached; then
+      limit_reached=true
+    else
+      crash_count=$((crash_count + 1))
+    fi
+    log "restart: health check restart, crash_count=$crash_count, max=$CRASH_RESTART_MAX"
+  fi
+  write_state app "CRASH_RESTART_COUNT=$crash_count"
+  
   # Apply restart delay if configured
-  if [ "${RESTART_DELAY:-0}" -gt 0 ]; then
+  if ! $limit_reached && [ "${RESTART_DELAY:-0}" -gt 0 ]; then
     log "restart delayed: waiting ${RESTART_DELAY}s before restart (reason=${reason})"
     sleep "$RESTART_DELAY" 9>&-
-  fi
-  
-  # Check if this is a manual/file-triggered restart (reset crash count for new attempts)
-  # Health check restarts use existing crash count (they're part of failure recovery)
-  local initial_crash_count=0
-  if [[ "$reason" == "health_check" ]]; then
-    # For health check, continue with existing crash count
-    initial_crash_count=$(read_state app CRASH_RESTART_COUNT)
-    initial_crash_count=${initial_crash_count:-0}
-    log "restart: health check restart, continuing with crash_count=$initial_crash_count"
-  else
-    # For manual/file-change restarts, reset crash count (new restart opportunity)
-    log "restart: $reason restart, resetting crash count to 0"
-    initial_crash_count=0
   fi
   
   # Stop app
@@ -318,12 +331,14 @@ restart_app_locked() {
   
   # Try to start app
   local app_started=false
-  if start_app; then
+  if $limit_reached; then
+    log "restart: no attempts left"
+  elif start_app; then
     app_started=true
   else
     # Start failed, enter failure restart flow
     log "restart: initial start failed, entering failure restart flow"
-    if handle_failed_app_start "$reason" "$initial_crash_count"; then
+    if handle_failed_app_start "$reason" "$crash_count"; then
       app_started=true
     fi
   fi
@@ -331,14 +346,22 @@ restart_app_locked() {
   # Handle based on final app status
   if ! $app_started; then
     # All restart attempts failed
-    local crash_count
     crash_count=$(read_state app CRASH_RESTART_COUNT)
-    crash_count=${crash_count:-0}
     
     log "CRITICAL: app restart failed after all attempts (crash_count=$crash_count, reason=$reason)"
     
     # Ensure app is stopped
     stop_app
+    
+    if keeps_retrying; then
+      local alerted
+      alerted=$(read_state app CRASH_ALERTED)
+      write_state app "STATUS=restarting" "CRASH_ALERTED=1"
+      ensure_monitors_running
+      log "retrying at the next health check (CRASH_RESTART_MAX=0)"
+      [ -n "$alerted" ] || return 2
+      return 1
+    fi
     
     # Stop health checker (no app to monitor), unless it is the caller: it exits by itself
     local health_pid
@@ -371,10 +394,8 @@ restart_app_locked() {
   count=${count:-0}
   count=$((count + 1))
   
-  # Reset crash count on successful restart
   write_state app \
     "RESTART_COUNT=$count" \
-    "CRASH_RESTART_COUNT=0" \
     "LAST_RESTART_TIME=$now" \
     "LAST_RESTART_REASON=$reason"
   

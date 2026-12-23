@@ -79,6 +79,8 @@ cmd_status_all() {
         app_indicator="🟢 running"
       elif [ "$app_status" = "crashed" ]; then
         app_indicator="🔴 crashed"
+      elif [ "$app_status" = "restarting" ] && live_pid health > /dev/null; then
+        app_indicator="🟡 restarting"
       else
         app_indicator="🔴 stopped"
       fi
@@ -137,7 +139,7 @@ cmd_start() {
   [ "$rc" -eq 0 ]
 }
 
-# The part of cmd_start under the lock. Returns 2 if the app is now crashed
+# The part of cmd_start under the lock. Returns 2 if the app did not start
 start_service() {
   if is_running; then
     echo "ERROR: Already running. Use 'status' to check or 'stop' first."
@@ -149,6 +151,8 @@ start_service() {
     rm -f "$RESTART_FILE"
     echo "○ Cleaned up existing restart trigger file"
   fi
+  
+  write_state app "CRASH_RESTART_COUNT=0" "CRASH_ALERTED="
   
   # Try to start app
   local app_started=false
@@ -184,8 +188,14 @@ start_service() {
       write_state health "STATUS=stopped" "PID="
     fi
     
-    # Set crashed state
-    write_state app "STATUS=crashed" "CRASH_REASON=startup_failed" "CRASH_TIME=$(date +%s)"
+    # Keep trying in the background, or set crashed state
+    if keeps_retrying; then
+      write_state app "STATUS=restarting" "CRASH_ALERTED=1"
+      start_health_checker
+      echo "✓ Health checker started: it tries again every ${HEALTH_CHECK_INTERVAL}s, until the application starts or you run 'stop'"
+    else
+      write_state app "STATUS=crashed" "CRASH_REASON=startup_failed" "CRASH_TIME=$(date +%s)"
+    fi
     
     # Start file watcher only (no health checker for crashed apps)
     if build_watch_paths; then
@@ -587,6 +597,8 @@ cmd_status() {
       last_reason=$(read_state app LAST_RESTART_REASON)
       echo "  Last restart: ${last_reason:-unknown}"
     fi
+  elif [ "$(read_state app STATUS)" = "restarting" ] && live_pid health > /dev/null; then
+    echo "  Status:   restarting  (next attempt at the next health check)"
   else
     echo "  Status:   stopped"
   fi

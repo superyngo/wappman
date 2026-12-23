@@ -174,8 +174,9 @@ Service configurations are stored in `~/.config/wappman/<SERVICE_NAME>.conf`. He
 
 - `SUCCESS_CHECK_COMMAND` - Command to validate successful start (e.g., `curl -f http://localhost:8080/health`)
 - `SUCCESS_CHECK_DELAY` - Delay before running success check (seconds)
-- `CRASH_RESTART_MAX` - Maximum restart attempts (0 for unlimited)
-- `CRASH_COMMAND` - Command to execute when service crashes
+- `CRASH_RESTART_MAX` - Maximum number of automatic restarts before the service is marked `crashed`. 0 means unlimited: wappman tries again at every health check, so this needs `HEALTH_CHECK_INTERVAL` above 0. Restarts you ask for, and file changes, start the count again
+- `CRASH_RESET_AFTER` - The restart count goes back to 0 once a health check finds the application running for at least this long (seconds, default: 60)
+- `CRASH_COMMAND` - Command to execute when the service is marked `crashed`. With `CRASH_RESTART_MAX=0` it runs once per outage, after the first failed restart
 
 All hook commands (`SUCCESS_CHECK_COMMAND`, `CRASH_COMMAND`, `RESTART_COMMAND`) receive event context through environment variables:
 
@@ -222,6 +223,7 @@ CRASH_RESTART_MAX=5
 - **running** - Service is active and healthy
 - **stopped** - Service is not running
 - **starting** - Service is in the process of starting
+- **restarting** - The last restart failed; wappman tries again at the next health check (`CRASH_RESTART_MAX=0`)
 - **crashed** - Service has crashed and exceeded restart limit
 
 ### Directory Structure
@@ -421,8 +423,9 @@ APP_ARGS="--port 8080"
 
 - `SUCCESS_CHECK_COMMAND` - 驗證成功啟動的命令（例如：`curl -f http://localhost:8080/health`）
 - `SUCCESS_CHECK_DELAY` - 運行成功檢查前的延遲（秒）
-- `CRASH_RESTART_MAX` - 最大重啟嘗試次數（0 表示無限制）
-- `CRASH_COMMAND` - 服務崩潰時執行的命令
+- `CRASH_RESTART_MAX` - 服務被標記為 `crashed` 之前的最大自動重啟次數。0 表示無限制：wappman 會在每次健康檢查時再試一次，因此 `HEALTH_CHECK_INTERVAL` 必須大於 0。手動重啟與文件變更重啟會重新計數
+- `CRASH_RESET_AFTER` - 健康檢查發現應用程序已持續運行至少這麼久後，將重啟次數歸零（秒，默認：60）
+- `CRASH_COMMAND` - 服務被標記為 `crashed` 時執行的命令。`CRASH_RESTART_MAX=0` 時，每次故障在首次重啟失敗後執行一次
 
 所有 hook 命令（`SUCCESS_CHECK_COMMAND`、`CRASH_COMMAND`、`RESTART_COMMAND`）都可以透過環境變數存取事件上下文：
 
@@ -469,6 +472,7 @@ CRASH_RESTART_MAX=5
 - **running** - 服務正在運行且健康
 - **stopped** - 服務未運行
 - **starting** - 服務正在啟動過程中
+- **restarting** - 上次重啟失敗，wappman 會在下次健康檢查時再試一次（`CRASH_RESTART_MAX=0`）
 - **crashed** - 服務已崩潰並超過重啟限制
 
 ### 目錄結構
