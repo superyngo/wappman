@@ -28,7 +28,7 @@ check_app() {
 }
 
 start_health_checker() {
-  mkdir -p "$(dirname "$MANAGER_LOG_FILE")"
+  private_file "$MANAGER_LOG_FILE"
   # Own process group (set -m), or closing the terminal that ran wappman would end the monitor.
   # No output to the caller: whoever reads it would wait until the monitor ends
   set -m

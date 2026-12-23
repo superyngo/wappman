@@ -47,7 +47,7 @@ load_config() {
 }
 
 create_config_template() {
-  mkdir -p "$(dirname "$CONF")"
+  private_file "$CONF"
   cat > "$CONF" << TMPLEOF
 # ${SERVICE_NAME}.conf
 # wappman configuration for service: ${SERVICE_NAME}

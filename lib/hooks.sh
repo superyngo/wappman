@@ -119,7 +119,7 @@ execute_post_start_command() {
   fi
   
   # 記錄即將執行的命令
-  log "post-start: executing verification command: $SUCCESS_CHECK_COMMAND (trigger=$trigger_reason)"
+  log "post-start: executing verification command (trigger=$trigger_reason)"
   
   # 設定事件環境變數
   export_event_info "success_check" "$trigger_reason"

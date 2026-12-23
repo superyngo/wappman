@@ -9,6 +9,9 @@ init_state_dir() {
     echo "ERROR: Failed to create state directory: $STATE_DIR"
     exit 1
   }
+  # Whoever can read the lock can hold it. Older versions made it readable
+  : >> "$STATE_DIR/lock"
+  chmod 600 "$STATE_DIR/lock"
 }
 
 # Run a function while holding the service's lock. $1 is how to wait for it, as an option of flock:

@@ -529,8 +529,7 @@ cmd_log() {
   
   # Create log file if it doesn't exist
   if [ ! -f "$MANAGER_LOG_FILE" ]; then
-    mkdir -p "$(dirname "$MANAGER_LOG_FILE")"
-    touch "$MANAGER_LOG_FILE"
+    private_file "$MANAGER_LOG_FILE"
     echo "Log file created."
   fi
   

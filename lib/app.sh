@@ -81,7 +81,7 @@ handle_failed_app_start() {
     local -a args_array=()
     get_args_array args_array
     
-    log "failure-restart: starting app: $APP_EXEC ${args_array[*]:-}"
+    log "failure-restart: starting app: $APP_EXEC (${#args_array[@]} arguments)"
     
     local app_output_log
     if [ -n "$APP_LOG_FILE" ]; then
@@ -90,7 +90,7 @@ handle_failed_app_start() {
       app_output_log="$MANAGER_LOG_FILE"
     fi
     
-    mkdir -p "$(dirname "$app_output_log")"
+    private_file "$app_output_log"
     
     launch_app "$app_output_log" ${args_array[@]+"${args_array[@]}"}
     
@@ -161,7 +161,7 @@ start_app() {
     log "app file info: size=${app_size} bytes, atime=${app_atime}, mtime=${app_mtime}, ctime=${app_ctime}"
   fi
   
-  log "start app: $APP_EXEC ${args_array[*]:-}"
+  log "start app: $APP_EXEC (${#args_array[@]} arguments)"
   
   # 決定應用程式的日誌輸出位置
   local app_output_log
@@ -173,7 +173,7 @@ start_app() {
   fi
   
   # 確保日誌目錄存在
-  mkdir -p "$(dirname "$app_output_log")"
+  private_file "$app_output_log"
   
   launch_app "$app_output_log" ${args_array[@]+"${args_array[@]}"}
   
