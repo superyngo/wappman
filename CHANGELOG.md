@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fix syntax error in config.sh (b212dc5, 2026-04-23)
 
+### 2026-12-23
+
+- docs: record the 2026-12-23 code audit with its repro scripts (`docs/audit/2026-12-23-code-audit.md`), file its 31
+  findings as BACKLOG T1–T31, and record two decisions: Linux-only, and crash count reset after 60 s (configurable)
+
 ### 2026-12-17
 
 - docs: re-pin to repo-guides 5.2.0 (5.1.2 nest-only, 5.1.3 work-only, 5.2.0 new SHOULDs conduct.sync-on-touch/conduct.backup-ledger — none apply here): no new MUST, no template change, instructions stays v7

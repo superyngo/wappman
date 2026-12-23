@@ -1,0 +1,184 @@
+Unable to find image 'debian:stable-slim' locally
+stable-slim: Pulling from library/debian
+27f9300073ff: Pulling fs layer
+27f9300073ff: Download complete
+7b530d2a6e9e: Download complete
+27f9300073ff: Pull complete
+Digest: sha256:09afc6087a444deec19abd798c3329eb75ced50e45e37455e4fe638ef4bc84db
+Status: Downloaded newer image for debian:stable-slim
+GNU bash, version 5.2.37(1)-release (aarch64-unknown-linux-gnu)
+
+##### E1 released v1.0.6 template: config then start
+/tmp/tmp.76mF4bLjeN/c/wappman/a.conf: line 58: e: command not found
+rc=127
+
+##### E2 config leakage across 'all' (minimal confs, README style)
+rc(start all)=1
+═══ a ═══
+✓ Application started (pid=205)
+All components started successfully.
+═══ b ═══
+ERROR: Already running. Use 'status' to check or 'stop' first.
+WARNING: cmd_start failed for b
+WARNING: 1 service(s) had errors.
+/tmp/tmp.WlzhrtiYix/s/wappman/a/state/app.pid
+rc(status b)=0
+  State dir:    /tmp/tmp.WlzhrtiYix/s/wappman/b/state
+  Status:   stopped
+rc(status all)=0
+SERVICE               APP           HEALTH        WATCHER     
+───────────────────  ────────────  ────────────  ────────────
+a                     🟢 running  🟡 disabled  🟡 disabled
+b                     🟢 running  🟡 disabled  🟡 disabled
+rc(stop all)=0
+
+##### E2b conf without APP_EXEC inherits previous service
+rc(start all)=0
+═══ a ═══
+✓ Application started (pid=335)
+═══ b ═══
+✓ Application started (pid=374)
+335 sleep 1000
+374 sleep 1000
+rc(stop all)=0
+
+##### E3 health-detected crash: CRASH_COMMAND + state
+rc(start a)=0
+ls: cannot access '/tmp/tmp.kFccMD7neD/CRASH_FIRED': No such file or directory
+STATUS=stopped
+PID=
+START_TIME=1797991917
+LAST_START_TIME=1797991917
+CRASH_RESTART_COUNT=2
+[2026-12-23 02:11:58] failure-restart: app failed to start (pid=602 exited immediately)
+[2026-12-23 02:11:58] failure-restart: all restart attempts exhausted (tried 2 times)
+[2026-12-23 02:11:58] CRITICAL: app restart failed after all attempts (crash_count=2, reason=health_check)
+[2026-12-23 02:11:58] stopping health checker (pid=473) due to app failure
+[2026-12-23 02:11:58] health checker stopping
+rc(status all)=0
+SERVICE               APP           HEALTH        WATCHER     
+───────────────────  ────────────  ────────────  ────────────
+a                     🔴 stopped  🔴 stopped  🟡 disabled
+
+##### E4 CRASH_RESTART_MAX=0 documented unlimited
+rc(start a)=1
+2
+rc(status all)=0
+a                     🔴 crashed  🔴 stopped  🟡 disabled
+
+##### E4b CRASH_RESTART_MAX=2 with app that dies after 1s
+rc(start a)=0
+12
+rc(stop a)=0
+
+##### E5 stale PID file kills unrelated process
+rc(start a)=1
+ERROR: Already running. Use 'status' to check or 'stop' first.
+rc(stop a)=0
+VICTIM KILLED
+
+##### E6 stop leaves children of wrapper
+rc(start a)=0
+rc(stop a)=0
+2081 sleep 7777
+
+##### E7 start holds caller's pipe
+rc=124 (124=hung)
+stop latency:
+Terminated
+
+real	0m8.008s
+user	0m0.023s
+sys	0m0.019s
+rc(stop a)=0
+rc(start a)=0
+rc(stop a)=0
+  Force killing health...
+
+real	0m11.643s
+user	0m0.022s
+sys	0m0.041s
+2285 sleep 120
+
+##### E8 log-rotate on running app
+rc(start a)=0
+rc(log-rotate a)=0
+ 80 /tmp/tmp.rK8bbDl8PA/s/wappman/logs/app_a.2026-12-23.log
+  0 /tmp/tmp.rK8bbDl8PA/s/wappman/logs/app_a.log
+381 /tmp/tmp.rK8bbDl8PA/s/wappman/logs/wappman_a.2026-12-23.log
+  0 /tmp/tmp.rK8bbDl8PA/s/wappman/logs/wappman_a.log
+461 total
+rc(stop a)=0
+
+##### E9 APP_LOG_FILE='' merge
+rc(start a)=0
+App log:     /tmp/tmp.gV6xvRCZEs/s/wappman/logs/app_a.log
+rc(stop a)=0
+
+##### E10 restart-app all on failing app; preflight abort in all
+rc(start all)=0
+rc(restart-app all)=0
+═══ a ═══
+Application restarted.
+═══ b ═══
+Application restarted.
+
+##### E10b first service preflight failure in 'start all'
+rc(start all)=1
+═══ a ═══
+ERROR: No write permission for state directory: /proc/nope
+
+##### E11 debounce: restart-app right after start
+rc(start a)=0
+rc(restart-app a)=0
+Restarting application only...
+Application restarted.
+SAME PID (not restarted)
+/tmp/tmp.mkKbHvm84j/HOOK
+rc(stop a)=0
+
+##### E12 success check with exit / hang
+rc(start a)=1
+Starting a...
+
+STATUS=running
+PID=3033
+START_TIME=1797991977
+LAST_START_TIME=1797991977
+3033 sleep 1000
+rc(stop a)=0
+hang rc=124 (124=hung)
+rc(stop a)=0
+
+##### E13 watcher: relative path, special chars, reported pids
+rc(start a)=0
+restarts after relative-path edit: 0
+restarts after abs edit: 0
+health.pid=3183 logged/state=PID=3143
+STATUS=running
+PID=3192
+WATCH_COUNT=2
+WATCH_FILES=w.cfg /tmp/tmp.s99FAwiwpf/a&b.cfg
+RESTART_FILE=
+rc(stop a)=0
+
+##### E14 service named logs + del scope
+  Deleted: /tmp/tmp.xH1N00jfNj/s/wappman/logs/
+  Deleted: /tmp/tmp.xH1N00jfNj/c/wappman/logs.conf
+
+Service 'logs' has been deleted.
+ls: cannot access '/tmp/tmp.xH1N00jfNj/s/wappman/logs': No such file or directory
+
+##### E15 perms
+rc(start a)=0
+-rw-r--r-- 1 root root 4074 Dec 23 02:13 /tmp/tmp.W9gdZFpuAI/c/wappman/p.conf
+-rw-r--r-- 1 root root    8 Dec 23 02:13 /tmp/tmp.W9gdZFpuAI/s/wappman/logs/app_a.log
+-rw-r--r-- 1 root root  392 Dec 23 02:13 /tmp/tmp.W9gdZFpuAI/s/wappman/logs/wappman_a.log
+1
+rc(stop a)=0
+
+##### E16 concurrent restart-app
+rc(start a)=0
+app instances: 2
+rc(stop a)=0
+after stop: 1

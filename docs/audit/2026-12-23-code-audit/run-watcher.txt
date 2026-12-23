@@ -1,0 +1,16 @@
+absolute path: restarts=1
+    LAST_EVENT_TIME=1797992032
+    LAST_EVENT_PATH=/tmp/tmp.LHVc9jnNNc/d/x.cfg
+restart file: restarts=1
+    LAST_EVENT_TIME=1797992038
+    LAST_EVENT_PATH=/tmp/tmp.OCMKqpf70g/d/trig
+bare relative w.cfg: restarts=0
+same dir as '.' and absolute: restarts=1
+    LAST_EVENT_TIME=1797992049
+    LAST_EVENT_PATH=./w.cfg
+ampersand, 2 edits: restarts=2
+    LAST_EVENT_TIME=1797992058
+    LAST_EVENT_PATH=/tmp/tmp.ZmROgwgbPT/d/aLAST_EVENT_PATH=/tmp/tmp.ZmROgwgbPT/d/a&b.cfgb.cfg
+2nd edit inside 10s debounce: restarts=1
+    LAST_EVENT_TIME=1797992076
+    LAST_EVENT_PATH=/tmp/tmp.lJtAkjJEsR/d/x.cfg
