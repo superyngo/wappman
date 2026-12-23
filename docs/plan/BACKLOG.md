@@ -14,13 +14,11 @@ Effort: S is one function or file, M is several.
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
 | T12 | 2026-12-23 | 2026-12-23 | P2 | H8: macOS is claimed but broken; decided Linux-only | `README.md` Overview, Requirements; `lib/config.sh` `preflight_check` | S | README (both languages) says Linux-only with a true minimum bash version |
-| T17 | 2026-12-23 | 2026-12-23 | P2 | M4: `stop` waits for the timeout and leaves a `sleep` behind | `lib/health.sh` `start_health_checker` | S | `stop` ends within 2 s with a 120 s interval, no leftover `sleep` |
 | T18 | 2026-12-23 | 2026-12-23 | P2 | M5: A file change within the minimum interval is lost | `lib/app.sh` `restart_app`; `lib/watcher.sh` `start_inotify_watcher` | M | The app ends up restarted after the last change |
 | T19 | 2026-12-23 | 2026-12-23 | P2 | M6: WATCH_FILES entry with no directory part never triggers | `lib/watcher.sh` `build_watch_paths` | S | It triggers, or `start` rejects it |
 | T20 | 2026-12-23 | 2026-12-23 | P2 | M7: `APP_LOG_FILE=""` does not merge logs as documented | `lib/config.sh` `load_config` | S | App output goes to the manager log |
 | T21 | 2026-12-23 | 2026-12-23 | P2 | M8: State values containing `&` are corrupted | `lib/state.sh` `write_state` | S | Values with `&`, `\|` and `\` read back unchanged |
 | T22 | 2026-12-23 | 2026-12-23 | P2 | M9: Configs and logs are world-readable; APP_ARGS is logged | `lib/config.sh` `create_config_template`; `lib/log.sh` `log`; `lib/app.sh` `start_app` | S | New configs and logs are 0600; arguments are not logged |
-| T23 | 2026-12-23 | 2026-12-23 | P2 | M10: Monitors use `$$`, the wrong PID | `lib/health.sh` `start_health_checker`; `lib/watcher.sh` `start_inotify_watcher` | S | Recorded PID equals the monitor PID; the trap signals only its own children |
 | T24 | 2026-12-23 | 2026-12-23 | P2 | M11: Release workflow hides copy errors, has a dead notes fallback, and a movable action tag | `.github/workflows/release.yml` `create-release` | S | Missing file or empty notes fails the job; action pinned to a commit |
 | T25 | 2026-12-23 | 2026-12-23 | P3 | L1: README install steps do not match the archive and folder names | `README.md` Method 3, both languages | S | Steps work as written on the latest release |
 | T26 | 2026-12-23 | 2026-12-23 | P3 | L2: README lists a `starting` state and automatic log rotation that do not exist | `README.md` Service States, Features | S | README matches behaviour |
@@ -76,3 +74,5 @@ that would promote it to Open, and the date it was last re-read.
 | T15 | M2: `restart-app` inside the minimum interval does nothing, reports success, and runs the hook | The interval is checked before the hook and again under the lock (`lib/app.sh` `started_recently`, `restart_app`), and `lib/commands.sh` `cmd_restart_app` reports it; `tests/regression.sh` T15 |
 | T14 | M1: `restart-app all` reports success after a failed restart | `cmd_restart_app` checks the result; `tests/regression.sh` T14 |
 | T27 | L3: `status <name>` shows a crashed app as stopped | `cmd_status` knows `crashed`; `tests/regression.sh` T27 |
+| T17 | M4: `stop` waits for the timeout and leaves a `sleep` behind | The checker waits for its `sleep` in the background and ends it on a signal; `tests/regression.sh` T17 |
+| T23 | M10: Monitors use `$$`, the wrong PID | Both monitors use `$BASHPID`; `tests/regression.sh` T23 |

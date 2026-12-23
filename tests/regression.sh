@@ -722,4 +722,30 @@ check "T14: and no success" not grep -q '^Application restarted' "$tmp/out"
 run status a
 check "T27: status shows a crashed app as crashed" grep -q '^  Status:   crashed' "$tmp/out"
 
+new_case T17
+touch "$tmp/watched"
+service a "HEALTH_CHECK_INTERVAL=977
+WATCH_FILES=$tmp/watched"
+run start a
+sleep 0.5
+check "T23: the state file has the PID of the health checker" grep -qx "PID=$(pid_of a health)" "$(state a)/health.state"
+check "T23: the log has the PID of the file watcher" grep -q "inotify watcher started (pid=$(pid_of a inotify)," "$XDG_STATE_HOME/wappman/logs/wappman_a.log"
+run stop a
+check "T17: stop does not have to kill the health checker" not grep -q 'Force killing' "$tmp/out"
+check "T17: stop leaves no sleep behind" is "$(pgrep -fc 'sleep 977')" 0
+
+# The app is then a child of the health checker
+new_case T17-app
+counting_app
+service a "HEALTH_CHECK_INTERVAL=1
+RESTART_MIN_INTERVAL=0"
+run start a
+kill "$(pid_of a)"
+restarted() { [ "$(starts)" = 2 ] && status_is running; }
+wait_for 10 restarted
+checker="$(pid_of a health)"
+kill "$checker"
+check "T17: the health checker ends" wait_for 3 not alive "$checker"
+check "T17: an app that it restarted runs on" alive "$(pid_of a)"
+
 exit "$failed"

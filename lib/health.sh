@@ -33,16 +33,22 @@ start_health_checker() {
   # No output to the caller: whoever reads it would wait until the monitor ends
   set -m
   (
-    trap 'log "health checker stopping"; exit 0' SIGTERM SIGINT
+    # Only the sleep: an app that this checker restarted is its child too
+    local nap=""
+    trap '[ -z "$nap" ] || kill "$nap" 2>/dev/null; log "health checker stopping"; exit 0' SIGTERM SIGINT
     
-    write_state health "STATUS=running" "PID=$$" "INTERVAL=$HEALTH_CHECK_INTERVAL"
-    log "health checker started (pid=$$, interval=${HEALTH_CHECK_INTERVAL}s)"
+    write_state health "STATUS=running" "PID=$BASHPID" "INTERVAL=$HEALTH_CHECK_INTERVAL"
+    log "health checker started (pid=$BASHPID, interval=${HEALTH_CHECK_INTERVAL}s)"
     
     local checks_ok=0
     local checks_fail=0
     
     while true; do
-      sleep "$HEALTH_CHECK_INTERVAL"
+      # In the background: bash handles a signal only after a foreground command ends
+      sleep "$HEALTH_CHECK_INTERVAL" &
+      nap=$!
+      wait "$nap" || true
+      nap=""
       
       # Another command is starting, stopping or restarting this service: leave it alone
       local rc=0

@@ -65,9 +65,9 @@ start_inotify_watcher() {
   set -m
   (
     # Ensure this subshell and all children terminate together
-    trap 'pkill -P $$; log "inotify watcher stopping"; exit 0' SIGTERM SIGINT
+    trap 'pkill -P $BASHPID; log "inotify watcher stopping"; exit 0' SIGTERM SIGINT
     
-    log "inotify watcher started (pid=$$, watching ${#WATCH_PATHS[@]} paths)"
+    log "inotify watcher started (pid=$BASHPID, watching ${#WATCH_PATHS[@]} paths)"
     
     local events_triggered=0
     

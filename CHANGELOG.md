@@ -22,6 +22,9 @@ That one run can take 10 seconds.
 - `restart-app all` no longer reports success after a failed restart, and `restart-app <name>` now prints why it ends with
   an error.
 - `status <name>` shows a crashed app as `crashed`, like `status all`, not as `stopped`.
+- `stop` and `restart-monitor` no longer wait until `STOP_TIMEOUT` for the health checker, and leave no `sleep` process
+  behind.
+- The state file and the log show the real PIDs of the monitors.
 
 ## [1.2.3] - 2026-12-23
 
