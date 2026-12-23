@@ -7,9 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-23
+
 ### Fixed
 
-- Fix syntax error in config.sh (b212dc5, 2026-04-23)
+- Fix syntax error in config.sh (b212dc5, 2026-04-23): in v1.0.6, every config made by `wappman config` contained a
+  stray `e` line, so the service failed to start with `e: command not found`.
+  **Configs created with v1.0.6 stay broken after upgrading.** Repair each one with:
+  `sed -i '/^e$/d' ~/.config/wappman/<service>.conf`
 
 ### 2026-12-23
 
@@ -163,7 +168,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - English and Traditional Chinese documentation
 - MIT License
 
-[Unreleased]: https://github.com/superyngo/wappman/compare/v1.0.6...HEAD
+[Unreleased]: https://github.com/superyngo/wappman/compare/v1.0.7...HEAD
+[1.0.7]: https://github.com/superyngo/wappman/compare/v1.0.6...v1.0.7
 [1.0.6]: https://github.com/superyngo/wappman/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/superyngo/wappman/compare/v1.0.4...v1.0.5
 [1.0.3]: https://github.com/superyngo/wappman/compare/v1.0.2...v1.0.3
