@@ -7,11 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### 2026-12-23
+## [1.2.5] - 2026-12-23
 
 **After upgrading, run `wappman restart-monitor <name>` for each running service with file watching.**
 
-#### Fixed
+### Fixed
 
 - A watched file or `RESTART_FILE` changed within `RESTART_MIN_INTERVAL` of the last start now restarts the app once the
   interval has passed. The change used to be ignored, so the app kept the old content. Several changes give one restart.
@@ -325,7 +325,8 @@ an older version do not use the new lock, and can still start a second copy of t
 - English and Traditional Chinese documentation
 - MIT License
 
-[Unreleased]: https://github.com/superyngo/wappman/compare/v1.2.4...HEAD
+[Unreleased]: https://github.com/superyngo/wappman/compare/v1.2.5...HEAD
+[1.2.5]: https://github.com/superyngo/wappman/compare/v1.2.4...v1.2.5
 [1.2.4]: https://github.com/superyngo/wappman/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/superyngo/wappman/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/superyngo/wappman/compare/v1.2.1...v1.2.2
