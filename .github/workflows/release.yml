@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Extract version from tag
         id: extract_version
@@ -37,7 +37,7 @@ jobs:
           mkdir -p "/tmp/wappman-${VERSION}"
 
           # Copy files to the temporary directory
-          cp -r wappman lib README.md CHANGELOG.md LICENSE "/tmp/wappman-${VERSION}/" || true
+          cp -r wappman lib README.md CHANGELOG.md LICENSE "/tmp/wappman-${VERSION}/"
 
           # Create the archive
           cd /tmp
@@ -64,10 +64,12 @@ jobs:
         run: |
           VERSION="${{ steps.extract_version.outputs.VERSION }}"
           # Extract the changelog section for this version
-          sed -n "/## \[${VERSION#v}\]/,/## \[/p" CHANGELOG.md | sed '$d' > release_notes.md || echo "Release ${VERSION}" > release_notes.md
+          awk -v head="## [${VERSION#v}]" '/^## \[/ { on = index($0, head) == 1 } on' CHANGELOG.md > release_notes.md
+          # More than the heading, or there is nothing to release
+          grep -v '^#' release_notes.md | grep -q '[^[:space:]]'
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           body_path: release_notes.md
           files: |
@@ -79,7 +81,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload release assets
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-artifacts
           path: |

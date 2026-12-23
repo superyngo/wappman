@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `wappman --version` prints the version.
 
+#### Changed
+
+- The release workflow stops if a file or the notes of the version are missing, or if the tag is not the version that
+  `--version` prints. The actions it uses are pinned to commits.
+
 #### Security
 
 - New config and log files can be read only by their owner (mode 600). They used to get the default mode, usually 644, so

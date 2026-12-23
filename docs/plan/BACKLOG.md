@@ -14,7 +14,6 @@ The owner wants no more releases until every open row is done; they then go out 
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| T24 | 2026-12-23 | 2026-12-23 | P2 | M11: Release workflow hides copy errors, has a dead notes fallback, and a movable action tag | `.github/workflows/release.yml` `create-release` | S | Missing file or empty notes fails the job; action pinned to a commit |
 | T30 | 2026-12-23 | 2026-12-23 | P3 | L6: Hook running, process stopping and rotated-log patterns are duplicated | `lib/hooks.sh`; `lib/app.sh`; `lib/commands.sh` | M | One hook runner and one stop routine |
 
 ## Pending verification
@@ -23,6 +22,7 @@ Landed, but the check needs a platform or pipeline not available locally.
 
 | Item | Closed by | Verifies when | Fallback |
 |---|---|---|---|
+| T24: the release workflow stops on a missing file or empty notes, and its actions are pinned to commits | `.github/workflows/release.yml` `create-release`; its scripts were run locally with each fault | v1.3.0 is published with its notes and archive | Fix the workflow and publish the next patch version |
 
 ## Awaiting external
 
