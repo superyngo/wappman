@@ -708,6 +708,7 @@ cmd_status() {
 }
 
 cmd_log_rotate() {
+  local failed=0
   local rotated=0
   local deleted=0
   local today
@@ -730,39 +731,49 @@ cmd_log_rotate() {
       continue
     fi
 
-    # Only rotate if file is non-empty
-    if [ ! -s "$lf" ]; then
-      echo "  Skip (empty):     $lf"
-      continue
-    fi
+    # Lock the log itself: another service can share it, and a second rotation would overwrite the copy
+    {
+      flock 8
 
-    local dir base ext rotated_name
-    dir=$(dirname "$lf")
-    base=$(basename "$lf")
+      # Only rotate if file is non-empty
+      if [ ! -s "$lf" ]; then
+        echo "  Skip (empty):     $lf"
+        continue
+      fi
 
-    # Split filename into name and extension
-    if [[ "$base" == *.* ]]; then
-      ext=".${base##*.}"
-      base="${base%.*}"
-    else
-      ext=""
-    fi
+      local dir base ext rotated_name
+      dir=$(dirname "$lf")
+      base=$(basename "$lf")
 
-    rotated_name="${dir}/${base}.${today}${ext}"
+      # Split filename into name and extension
+      if [[ "$base" == *.* ]]; then
+        ext=".${base##*.}"
+        base="${base%.*}"
+      else
+        ext=""
+      fi
 
-    # If today's rotated file already exists, append a counter
-    if [ -f "$rotated_name" ]; then
-      local counter=1
-      while [ -f "${dir}/${base}.${today}.${counter}${ext}" ]; do
-        counter=$((counter + 1))
-      done
-      rotated_name="${dir}/${base}.${today}.${counter}${ext}"
-    fi
+      rotated_name="${dir}/${base}.${today}${ext}"
 
-    mv "$lf" "$rotated_name"
-    touch "$lf"
-    echo "  Rotated: $lf → $(basename "$rotated_name")"
-    rotated=$((rotated + 1))
+      # If today's rotated file already exists, append a counter
+      if [ -f "$rotated_name" ]; then
+        local counter=1
+        while [ -f "${dir}/${base}.${today}.${counter}${ext}" ]; do
+          counter=$((counter + 1))
+        done
+        rotated_name="${dir}/${base}.${today}.${counter}${ext}"
+      fi
+
+      # Copy and empty, not mv: a running app keeps writing to the file it has open
+      if ! { cp -p "$lf" "$rotated_name" && : > "$lf"; }; then
+        rm -f "$rotated_name"
+        echo "  Failed (kept):    $lf"
+        failed=1
+        continue
+      fi
+      echo "  Rotated: $lf → $(basename "$rotated_name")"
+      rotated=$((rotated + 1))
+    } 8<"$lf" || failed=1
   done
 
   echo ""
@@ -807,6 +818,7 @@ cmd_log_rotate() {
 
   echo ""
   echo "Done: $rotated file(s) rotated, $deleted old file(s) deleted."
+  return "$failed"
 }
 
 cmd_del() {

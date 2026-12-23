@@ -567,4 +567,92 @@ check "T11: del says who uses them" is "$(grep -c "Kept: .*'b'" "$tmp/out")" 2
 check "T11: del warns about a config it cannot read" grep -q "WARNING: .*'c'" "$tmp/out"
 check "T11: del removes the rest" not test -e "$conf/a.conf"
 
+# An app that prints numbered lines
+printer() {
+    printf '#!/bin/bash\nwhile sleep 0.02; do echo "line $((++i))"; done\n' >"$tmp/app"
+}
+prints_to() { timeout 5 bash -c 'until grep -qs "^line" "$0"; do sleep 0.1; done' "$1"; }
+printed() { cat "$logs"/* | grep '^line' | sort -u | wc -l; }
+last_line() { cat "$logs"/* | sed -n 's/^line //p' | sort -n | tail -1; }
+
+new_case T8
+logs="$XDG_STATE_HOME/wappman/logs"
+printer
+service a
+run start a
+prints_to "$logs/app_a.log"
+run log-rotate a
+check "T8: app output reaches the current log after log-rotate" prints_to "$logs/app_a.log"
+check "T8: the old output is in the dated log" prints_to "$logs/app_a.$(date +%F).log"
+run log-rotate a
+check "T8: a second log-rotate rotates again" prints_to "$logs/app_a.$(date +%F).1.log"
+mv "$logs/app_a.$(date +%F).log" "$logs/app_a.2020-01-01.log"
+run log-rotate a
+check "T8: log-rotate deletes a log past retention" not test -e "$logs/app_a.2020-01-01.log"
+check "T8: the app does not write to a deleted log" is "$(readlink "/proc/$(pid_of a)/fd/1")" "$logs/app_a.log"
+echo 'not empty, or it is not rotated' >>"$logs/wappman_a.log"
+"$wappman" log a >"$tmp/follow" 2>&1 </dev/null &
+follow=$!
+victims+=("$follow")
+sleep 0.5
+run log-rotate a
+sleep 1.5
+echo 'new line' >>"$logs/wappman_a.log"
+sleep 1.5
+check "T8: wappman log keeps following after log-rotate" grep -q 'new line' "$tmp/follow"
+
+new_case T8-one-file
+logs="$tmp/logs"
+printer
+service a "MANAGER_LOG_FILE=$logs/a.log
+APP_LOG_FILE=$logs/a.log"
+run start a
+prints_to "$logs/a.log"
+run log-rotate a
+check "T8: the same with one file for both logs" prints_to "$logs/a.log"
+
+new_case T8-link
+mkdir "$tmp/real"
+touch "$tmp/real/a.log"
+ln -s "$tmp/real/a.log" "$tmp/a.log"
+printer
+service a "APP_LOG_FILE=$tmp/a.log"
+run start a
+prints_to "$tmp/a.log"
+run log-rotate a
+check "T8: a log that is a link stays one" test -L "$tmp/a.log"
+
+# Two services that share a log
+new_case T8-parallel
+logs="$tmp/logs"
+printer
+service a "APP_LOG_FILE=$logs/app.log"
+service b "APP_LOG_FILE=$logs/app.log"
+run start a
+for _ in 1 2 3 4 5; do
+    sleep 0.3
+    pids=()
+    for name in a a a b b; do
+        timeout 60 "$wappman" log-rotate "$name" >>"$tmp/out" 2>&1 </dev/null &
+        pids+=("$!")
+    done
+    wait "${pids[@]}"
+done
+run stop a
+check "T8: simultaneous rotations lose nothing" is "$(printed)" "$(last_line)"
+
+# A file size limit stands in for a full disk
+new_case T8-full
+logs="$XDG_STATE_HOME/wappman/logs"
+printer
+service a
+run start a
+prints_to "$logs/app_a.log"
+run stop a
+before="$(cat "$logs/app_a.log")"
+(trap '' XFSZ; ulimit -f 0; "$wappman" log-rotate a 2>&1 </dev/null; echo "rc=$?") | cat >"$tmp/out"
+check "T8: a failed copy gives an error code" grep -qx 'rc=1' "$tmp/out"
+check "T8: a failed copy keeps the log" is "$(cat "$logs/app_a.log")" "$before"
+check "T8: a failed copy leaves no partial file" is "$(files_in "$logs")" "app_a.log wappman_a.log"
+
 exit "$failed"

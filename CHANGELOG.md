@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-23
+
+**After upgrading, run `wappman restart-app <name>` for each running service whose log was rotated by an older version.**
+Its app still writes to the old file.
+
+#### Fixed
+
+- `log-rotate` no longer disconnects a running app from its log. New output used to go to the dated file, and was lost
+  when that file was deleted after `LOG_RETAIN_DAYS`. It now copies the log and then empties it, which needs free space
+  for the copy. Lines written in the instant between the two steps can be lost.
+- `wappman log` keeps showing new lines after a rotation, and a log that is a symlink stays one.
+- `log-rotate` leaves the log as it is and returns an error code if it cannot be copied.
+
 ## [1.2.1] - 2026-12-23
 
 ### Fixed

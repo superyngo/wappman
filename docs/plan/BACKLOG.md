@@ -13,7 +13,6 @@ Effort: S is one function or file, M is several.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| T8 | 2026-12-23 | 2026-12-23 | P1 | H4: `log-rotate` disconnects a running app from its log | `lib/commands.sh` `cmd_log_rotate` | S | App output reaches the current log after rotation |
 | T10 | 2026-12-23 | 2026-12-23 | P1 | H6: `start` hangs a caller that reads its output | `lib/health.sh` `start_health_checker`; `lib/watcher.sh` `start_inotify_watcher` | S | `wappman start x \| cat` returns |
 | T12 | 2026-12-23 | 2026-12-23 | P2 | H8: macOS is claimed but broken; decided Linux-only | `README.md` Overview, Requirements; `lib/config.sh` `preflight_check` | S | README (both languages) says Linux-only with a true minimum bash version |
 | T14 | 2026-12-23 | 2026-12-23 | P2 | M1: `restart-app all` reports success after a failed restart | `lib/commands.sh` `cmd_restart_app` | S | Failure is printed and exit code is non-zero |
@@ -73,3 +72,4 @@ that would promote it to Open, and the date it was last re-read.
 | T7 | H3: `stop` leaves child processes running | The app runs in its own session and `stop` ends the whole session, also when the app itself is already dead (`lib/app.sh` `launch_app`, `app_session`, `stop_app`); `tests/regression.sh` T7 |
 | T11 | H7: `del` can remove shared folders (service named `logs`, custom STATE_DIR) | `del` and `clean` remove only wappman's own files (`lib/state.sh` `state_files`), and `del` keeps what another service also uses (`lib/commands.sh` `service_paths`, `del_locked`); `tests/regression.sh` T11 |
 | T28 | L4: `del` suggests a `-y` flag that does not exist | Closed with T11: the hint is gone; `tests/regression.sh` T28 |
+| T8 | H4: `log-rotate` disconnects a running app from its log | The log is copied and emptied under a lock on the file, not renamed (`lib/commands.sh` `cmd_log_rotate`); `tests/regression.sh` T8 |

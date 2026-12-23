@@ -197,6 +197,9 @@ All hook commands (`SUCCESS_CHECK_COMMAND`, `CRASH_COMMAND`, `RESTART_COMMAND`) 
 
 - `LOG_RETAIN_DAYS` - Number of days to retain logs (default: 7)
 
+`log-rotate` copies each log and then empties it, so apps keep running. It needs free space for the copy, and lines written
+in the instant between the two steps can be lost.
+
 ### Example Configuration
 
 ```bash
@@ -449,6 +452,8 @@ Hook 命令在獨立的 shell 中執行：設定檔中自訂的變數或函式�
 #### 日誌輪替
 
 - `LOG_RETAIN_DAYS` - 日誌保留天數（默認：7）
+
+`log-rotate` 會先複製日誌再清空原檔，應用程序不需重啟。磁碟需有足夠空間存放副本，且兩個步驟之間那一瞬間寫入的內容可能遺失。
 
 ### 配置示例
 
