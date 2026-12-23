@@ -879,4 +879,26 @@ rm -r "$(logs)"
 run restart-app a
 check "T22: logs that were deleted come back as private" is "$(mode "$(logs)/wappman_a.log") $(mode "$(logs)/app_a.log")" "600 600"
 
+new_case T36
+reader "RESTART_MIN_INTERVAL=6"
+sleep 1
+echo v2 >"$tmp/watched"
+sleep 1
+run restart-monitor a
+check "T36: a restart that waits is not forgotten by restart-monitor" wait_for 12 has_read "v1 v2"
+sleep 7
+check "T36: and is done only once" has_read "v1 v2"
+run restart-monitor a
+sleep 2
+check "T36: restart-monitor alone gives no restart" has_read "v1 v2"
+echo v3 >"$tmp/watched"
+wait_for 10 has_read "v1 v2 v3"
+sleep 1
+echo v4 >"$tmp/watched"
+sleep 1
+run stop a
+run restart-monitor a
+sleep 8
+check "T36: stop also ends a restart that restart-monitor would take over" has_read "v1 v2 v3"
+
 exit "$failed"

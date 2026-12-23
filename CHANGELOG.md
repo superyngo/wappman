@@ -19,9 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Another user can no longer hold a service's lock file, which made commands such as `restart-app` hang. This also fixes the
   mode of existing lock files.
 
-#### Known issues
+#### Fixed
 
-- `restart-monitor` while a restart waits for `RESTART_MIN_INTERVAL` forgets that restart. Save the watched file again (T36).
+- `restart-monitor` no longer forgets a restart that waits for `RESTART_MIN_INTERVAL` after a file change. The app used to
+  keep the old file content until the next change.
 
 ## [1.2.5] - 2026-12-23
 

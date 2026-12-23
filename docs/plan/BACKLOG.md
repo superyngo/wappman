@@ -19,7 +19,6 @@ The owner wants no more releases until every open row is done; they then go out 
 | T31 | 2026-12-23 | 2026-12-23 | P3 | L7: No `--version` | `wappman` `main` | S | `wappman --version` prints the release version |
 | T34 | 2026-12-23 | 2026-12-23 | P2 | The app and monitors keep other open files of the caller: a pipe on fd 3 hangs, a `flock` stays held | `lib/app.sh` `launch_app`; `lib/health.sh` `start_health_checker`; `lib/watcher.sh` `start_inotify_watcher` | S | A lock held by the caller of `start` is free once the caller ends |
 | T35 | 2026-12-23 | 2026-12-23 | P3 | Several `restart-app` at the same moment restart the app once, but each runs RESTART_COMMAND | `lib/app.sh` `restart_app` | M | The hook runs once per restart, and can still call wappman |
-| T36 | 2026-12-23 | 2026-12-23 | P3 | `restart-monitor` while a restart waits for the minimum interval forgets that restart, so the app keeps the old file content | `lib/watcher.sh` `start_inotify_watcher`; `lib/commands.sh` `cmd_restart_monitor` | S | After a change within the interval and `restart-monitor`, the app still restarts once the interval has passed |
 
 ## Pending verification
 
@@ -78,3 +77,4 @@ that would promote it to Open, and the date it was last re-read.
 | T29 | L5: Dead functions, unused variables, a duplicated line | Removed from `lib/app.sh`, `lib/hooks.sh`, `lib/config.sh` and `lib/commands.sh` |
 | T18 | M5: A file change within the minimum interval is lost | `lib/watcher.sh` `start_inotify_watcher` keeps the restart until the interval has passed; `tests/regression.sh` T18 |
 | T22 | M9: Configs and logs are world-readable; APP_ARGS is logged | New files are created with mode 600 (`lib/log.sh` `private_file`), the lock is always 600 (`lib/state.sh` `init_state_dir`), and the log has only the number of arguments; `tests/regression.sh` T22 |
+| T36 | `restart-monitor` while a restart waits for the minimum interval forgets that restart, so the app keeps the old file content | The waiting restart is kept in the state file and the next watcher takes it over (`lib/watcher.sh` `start_inotify_watcher`); `tests/regression.sh` T36 |

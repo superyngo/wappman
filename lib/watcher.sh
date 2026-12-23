@@ -2,7 +2,7 @@
 # lib/watcher.sh - File watcher (inotify) background process
 #
 # Provides: build_watch_paths(), watched_content(), start_inotify_watcher()
-# Depends on: log(), write_state(), restart_app(), started_recently(),
+# Depends on: log(), read_state(), write_state(), restart_app(), started_recently(),
 #             WATCH_FILES, RESTART_FILE, STATE_DIR, RESTART_MIN_INTERVAL (globals)
 
 build_watch_paths() {
@@ -89,6 +89,14 @@ start_inotify_watcher() {
     local seen
     seen=$(watched_content)
     
+    # The watcher before this one may have left a restart that was still due, unless the app has started since
+    if [ -n "$(read_state inotify RESTART_DUE)" ] &&
+      [ "$(read_state inotify LAST_EVENT_TIME)" -ge "$(stat -c %Y "$STATE_DIR/app.pid" 2>/dev/null || echo 0)" ]; then
+      due=$(read_state inotify RESTART_DUE)
+      seen=$(read_state inotify WATCHED_SEEN)
+      log "inotify: a restart is still due"
+    fi
+    
     # Start inotifywait and capture its output
     inotifywait -m \
       -e close_write -e moved_to -e delete_self \
@@ -132,6 +140,7 @@ start_inotify_watcher() {
           log "inotify: $path ($ev) -> restart"
         fi
         [ "$due" = "restart_file" ] || due="$reason"
+        write_state inotify "RESTART_DUE=$due" "WATCHED_SEEN=$seen"
       fi
       
       if [ -z "$due" ] || started_recently; then
@@ -144,6 +153,7 @@ start_inotify_watcher() {
       if [[ "$due" = postponed_* ]] && [ "$content" = "$seen" ]; then
         log "inotify: no restart, the watched files are as they were at the last one"
         due=""
+        write_state inotify "RESTART_DUE="
         continue
       fi
       due="${due#postponed_}"
@@ -156,6 +166,7 @@ start_inotify_watcher() {
       [ "$rc" -eq 0 ] || log "inotify: restart attempt failed, but continuing to monitor"
       [ "$due" != "restart_file" ] || rm -f "$RESTART_FILE" 2>/dev/null || true
       due=""
+      write_state inotify "RESTART_DUE="
     done
   ) </dev/null >>"$MANAGER_LOG_FILE" 2>&1 9>&- &
   set +m

@@ -298,6 +298,9 @@ cmd_stop() {
 
 # Stop the given components in order, counting them in STOPPED
 stop_components() {
+  # No restart is due any more
+  [ ! -f "$STATE_DIR/inotify.state" ] || write_state inotify "RESTART_DUE="
+  
   local proc
   for proc in "$@"; do
     local pid_file="$STATE_DIR/${proc}.pid"
