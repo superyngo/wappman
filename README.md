@@ -236,7 +236,7 @@ wappman/
     ├── hooks.sh        # Post-start and crash hooks (execute_post_start_command, execute_crash_command)
     ├── log.sh          # Logging utilities (log)
     ├── state.sh        # State management (init_state_dir, read_state, write_state)
-    ├── status.sh       # Status utilities (is_running, get_uptime)
+    ├── status.sh       # Status utilities (is_running, live_pid, get_uptime)
     └── watcher.sh      # File watcher (build_watch_paths, start_inotify_watcher)
 ```
 
@@ -482,7 +482,7 @@ wappman/
     ├── hooks.sh        # 啟動後和崩潰鉤子 (execute_post_start_command, execute_crash_command)
     ├── log.sh          # 日誌工具 (log)
     ├── state.sh        # 狀態管理 (init_state_dir, read_state, write_state)
-    ├── status.sh       # 狀態工具 (is_running, get_uptime)
+    ├── status.sh       # 狀態工具 (is_running, live_pid, get_uptime)
     └── watcher.sh      # 文件監視器 (build_watch_paths, start_inotify_watcher)
 ```
 

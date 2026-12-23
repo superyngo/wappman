@@ -76,7 +76,7 @@ handle_failed_app_start() {
     fi
     
     local app_pid=$!
-    echo "$app_pid" > "$STATE_DIR/app.pid"
+    save_pid app "$app_pid"
     
     # Sanity check
     sleep 0.2
@@ -165,7 +165,7 @@ start_app() {
   fi
   
   local app_pid=$!
-  echo "$app_pid" > "$STATE_DIR/app.pid"
+  save_pid app "$app_pid"
   
   # Sanity check
   sleep 0.2
@@ -205,9 +205,9 @@ stop_app() {
   fi
   
   local pid
-  pid=$(cat "$pid_file" 2>/dev/null || true)
+  pid=$(live_pid app || true)
   
-  if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
+  if [ -z "$pid" ]; then
     rm -f "$pid_file" 2>/dev/null || true
     write_state app "STATUS=stopped" "PID="
     return 0
@@ -307,8 +307,8 @@ restart_app() {
     
     # Stop health checker (no app to monitor), unless it is the caller: it exits by itself
     local health_pid
-    health_pid=$(cat "$STATE_DIR/health.pid" 2>/dev/null || true)
-    if [ -n "$health_pid" ] && [ "$health_pid" != "$BASHPID" ] && kill -0 "$health_pid" 2>/dev/null; then
+    health_pid=$(live_pid health || true)
+    if [ -n "$health_pid" ] && [ "$health_pid" != "$BASHPID" ]; then
       log "stopping health checker (pid=$health_pid) due to app failure"
       kill "$health_pid" 2>/dev/null || true
       sleep 0.5
@@ -357,9 +357,9 @@ ensure_monitors_running() {
   # Check and restart health checker if needed
   if [ "${HEALTH_CHECK_INTERVAL:-0}" -gt 0 ]; then
     local health_pid
-    health_pid=$(cat "$STATE_DIR/health.pid" 2>/dev/null || true)
+    health_pid=$(live_pid health || true)
     
-    if [ -z "$health_pid" ] || ! kill -0 "$health_pid" 2>/dev/null; then
+    if [ -z "$health_pid" ]; then
       log "restarting health checker (was not running)"
       start_health_checker
     fi
@@ -377,9 +377,9 @@ ensure_inotify_running() {
   fi
   
   local inotify_pid
-  inotify_pid=$(cat "$STATE_DIR/inotify.pid" 2>/dev/null || true)
+  inotify_pid=$(live_pid inotify || true)
   
-  if [ -z "$inotify_pid" ] || ! kill -0 "$inotify_pid" 2>/dev/null; then
+  if [ -z "$inotify_pid" ]; then
     log "restarting file watcher (was not running)"
     start_inotify_watcher
   fi

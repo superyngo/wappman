@@ -119,7 +119,7 @@ start_inotify_watcher() {
   ) &
   
   local inotify_pid=$!
-  echo "$inotify_pid" > "$STATE_DIR/inotify.pid"
+  save_pid inotify "$inotify_pid"
   
   # Write state after getting the actual PID
   write_state inotify \

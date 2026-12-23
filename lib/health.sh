@@ -30,9 +30,9 @@ start_health_checker() {
       fi
       
       local app_pid
-      app_pid=$(cat "$STATE_DIR/app.pid" 2>/dev/null || true)
+      app_pid=$(live_pid app || true)
       
-      if [ -z "$app_pid" ] || ! kill -0 "$app_pid" 2>/dev/null; then
+      if [ -z "$app_pid" ]; then
         log "health check: app not running, triggering restart..."
         checks_fail=$((checks_fail + 1))
         write_state health "CHECKS_FAIL=$checks_fail" "LAST_CHECK_TIME=$(date +%s)"
@@ -57,5 +57,5 @@ start_health_checker() {
   ) &
   
   local health_pid=$!
-  echo "$health_pid" > "$STATE_DIR/health.pid"
+  save_pid health "$health_pid"
 }

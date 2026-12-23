@@ -99,15 +99,17 @@ check "T3: app is marked crashed" grep -q '^STATUS=crashed' "$(state a)/app.stat
 check "T3: health checker is marked stopped" grep -q '^STATUS=stopped' "$(state a)/health.state"
 check "T3: health.pid is gone" not test -e "$(state a)/health.pid"
 
-# Leave PID files behind as after a hard kill, with every PID now owned by an unrelated process.
+# Leave PID files behind as after a hard kill, with every recorded PID now owned by an unrelated process.
 # "old" also drops the .id files, as left by v1.0.7 and earlier.
 recycle_pids() {
     local dir proc old
     dir="$(state a)"
+    sleep 1 # start times have a resolution of 10 ms
     first=${#victims[@]}
     for proc in app health inotify; do
         old="$(pid_of a "$proc")"
-        [ -n "$old" ] && kill -9 "$old"
+        [ -n "$old" ] || continue
+        kill -9 "$old"
         sleep 300 &
         victims+=("$!")
         echo "$!" >"$dir/$proc.pid"
@@ -129,6 +131,7 @@ for kind in new old; do
     check "T4 ($kind): status does not trust a reused PID" not runs a
     run stop a
     check "T4 ($kind): stop leaves unrelated processes alone" victims_alive
+    run start a
     recycle_pids "$kind"
     check "T4 ($kind): start works after a reused PID" run start a
     check "T4 ($kind): unrelated processes survive start" victims_alive

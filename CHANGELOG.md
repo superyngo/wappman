@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-12-23
 
+- fix: a stale PID file no longer makes `stop` kill, or `start` and `status` trust, an unrelated process that got the
+  same PID. Each PID now has an `.id` file next to it with boot ID and start time; services started by v1.0.7 or
+  older are still recognised (BACKLOG T4)
 - fix: after a failed restart the health checker no longer kills itself, so CRASH_COMMAND runs and the service is
   marked `crashed` (BACKLOG T3); file the duplicate crash hook of a failing SUCCESS_CHECK_COMMAND as T32
 - fix: `all` commands run each service in its own subshell, so settings no longer leak from one service to the next

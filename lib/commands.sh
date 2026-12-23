@@ -71,11 +71,11 @@ cmd_status_all() {
 
       # App status
       local app_pid
-      app_pid=$(cat "$STATE_DIR/app.pid" 2>/dev/null || true)
+      app_pid=$(live_pid app || true)
       local app_status
       app_status=$(read_state app STATUS 2>/dev/null || true)
 
-      if [ -n "$app_pid" ] && kill -0 "$app_pid" 2>/dev/null; then
+      if [ -n "$app_pid" ]; then
         app_indicator="🟢 running"
       elif [ "$app_status" = "crashed" ]; then
         app_indicator="🔴 crashed"
@@ -91,8 +91,8 @@ cmd_status_all() {
         health_indicator="🟡 disabled"
       else
         local health_pid
-        health_pid=$(cat "$STATE_DIR/health.pid" 2>/dev/null || true)
-        if [ -n "$health_pid" ] && kill -0 "$health_pid" 2>/dev/null; then
+        health_pid=$(live_pid health || true)
+        if [ -n "$health_pid" ]; then
           health_indicator="🟢 running"
         else
           health_indicator="🔴 stopped"
@@ -107,8 +107,8 @@ cmd_status_all() {
         inotify_indicator="🟡 disabled"
       else
         local inotify_pid
-        inotify_pid=$(cat "$STATE_DIR/inotify.pid" 2>/dev/null || true)
-        if [ -n "$inotify_pid" ] && kill -0 "$inotify_pid" 2>/dev/null; then
+        inotify_pid=$(live_pid inotify || true)
+        if [ -n "$inotify_pid" ]; then
           inotify_indicator="🟢 running"
         else
           inotify_indicator="🔴 stopped"
@@ -160,8 +160,8 @@ cmd_start() {
     
     # Ensure health checker is stopped (should not monitor crashed apps)
     local health_pid
-    health_pid=$(cat "$STATE_DIR/health.pid" 2>/dev/null || true)
-    if [ -n "$health_pid" ] && kill -0 "$health_pid" 2>/dev/null; then
+    health_pid=$(live_pid health || true)
+    if [ -n "$health_pid" ]; then
       log "stopping health checker (pid=$health_pid) - app in crashed state"
       kill "$health_pid" 2>/dev/null || true
       sleep 0.5
@@ -271,9 +271,9 @@ cmd_stop() {
     fi
     
     local pid
-    pid=$(cat "$pid_file" 2>/dev/null || true)
+    pid=$(live_pid "$proc" || true)
     
-    if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
+    if [ -z "$pid" ]; then
       rm -f "$pid_file" 2>/dev/null || true
       continue
     fi
@@ -361,9 +361,9 @@ cmd_restart_monitor() {
     fi
     
     local pid
-    pid=$(cat "$pid_file" 2>/dev/null || true)
+    pid=$(live_pid "$proc" || true)
     
-    if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
+    if [ -z "$pid" ]; then
       rm -f "$pid_file" 2>/dev/null || true
       continue
     fi
@@ -453,7 +453,7 @@ cmd_clean() {
   
   # Remove all state files
   local removed=0
-  for file in "$STATE_DIR"/*.{pid,state}; do
+  for file in "$STATE_DIR"/*.{pid,id,state}; do
     if [ -f "$file" ]; then
       rm -f "$file"
       echo "Removed: $(basename "$file")"
@@ -518,9 +518,9 @@ cmd_status() {
   # Application status
   echo "Application:"
   local app_pid
-  app_pid=$(cat "$STATE_DIR/app.pid" 2>/dev/null || true)
+  app_pid=$(live_pid app || true)
   
-  if [ -n "$app_pid" ] && kill -0 "$app_pid" 2>/dev/null; then
+  if [ -n "$app_pid" ]; then
     local start_time
     start_time=$(read_state app START_TIME)
     local uptime
@@ -579,9 +579,9 @@ cmd_status() {
     echo "  Status:   disabled"
   else
     local health_pid
-    health_pid=$(cat "$STATE_DIR/health.pid" 2>/dev/null || true)
+    health_pid=$(live_pid health || true)
     
-    if [ -n "$health_pid" ] && kill -0 "$health_pid" 2>/dev/null; then
+    if [ -n "$health_pid" ]; then
       local interval
       interval=$(read_state health INTERVAL)
       local checks_ok
@@ -608,9 +608,9 @@ cmd_status() {
     echo "  Status:   disabled"
   else
     local inotify_pid
-    inotify_pid=$(cat "$STATE_DIR/inotify.pid" 2>/dev/null || true)
+    inotify_pid=$(live_pid inotify || true)
     
-    if [ -n "$inotify_pid" ] && kill -0 "$inotify_pid" 2>/dev/null; then
+    if [ -n "$inotify_pid" ]; then
       local watch_count
       watch_count=$(read_state inotify WATCH_COUNT)
       local events
