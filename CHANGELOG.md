@@ -7,12 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### 2026-12-23
+## [1.2.2] - 2026-12-23
 
 **After upgrading, run `wappman restart-app <name>` for each running service whose log was rotated by an older version.**
 Its app still writes to the old file.
 
-#### Fixed
+### Fixed
 
 - `log-rotate` no longer disconnects a running app from its log. New output used to go to the dated file, and was lost
   when that file was deleted after `LOG_RETAIN_DAYS`. It now copies the log and then empties it, which needs free space
@@ -274,7 +274,8 @@ an older version do not use the new lock, and can still start a second copy of t
 - English and Traditional Chinese documentation
 - MIT License
 
-[Unreleased]: https://github.com/superyngo/wappman/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/superyngo/wappman/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/superyngo/wappman/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/superyngo/wappman/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/superyngo/wappman/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/superyngo/wappman/compare/v1.0.8...v1.1.0
