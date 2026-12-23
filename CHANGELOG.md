@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-23
+
+**After upgrading, run `wappman restart-monitor <name>` for each running service with a health check or file watching.**
+That one run can take 10 seconds.
+
+#### Changed
+
+- `restart-app` within `RESTART_MIN_INTERVAL` of the last start now says that nothing was restarted and gives exit code 1.
+  It used to report success, and ran `RESTART_COMMAND` although the app was not restarted.
+
+#### Fixed
+
+- `restart-app all` no longer reports success after a failed restart, and `restart-app <name>` now prints why it ends with
+  an error.
+- `status <name>` shows a crashed app as `crashed`, like `status all`, not as `stopped`.
+
 ## [1.2.3] - 2026-12-23
 
 **After upgrading, run `wappman restart-monitor <name>` for each running service with a health check or file watching.**

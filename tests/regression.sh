@@ -693,4 +693,33 @@ check "T33: the app runs after its terminal closed" runs a
 check "T33: the health checker runs after its terminal closed" alive "$(pid_of a health)"
 check "T33: the file watcher runs after its terminal closed" alive "$(pid_of a inotify)"
 
+new_case T15
+service a "RESTART_MIN_INTERVAL=60
+RESTART_COMMAND='echo x >>$tmp/hook'"
+run start a
+pid="$(pid_of a)"
+check "T15: restart-app within the minimum interval gives an error code" not run restart-app a
+check "T15: and says that nothing was restarted" grep -q '^ERROR: Not restarted' "$tmp/out"
+check "T15: restart-app all reports it too" not run restart-app all
+check "T15: a skipped restart does not run RESTART_COMMAND" is "$(hooks)" 0
+check "T15: a skipped restart leaves the app alone" is "$(pid_of a)" "$pid"
+sed -i 's/^RESTART_MIN_INTERVAL=.*/RESTART_MIN_INTERVAL=1/' "$conf/a.conf"
+sleep 1
+check "T15: restart-app works after the interval" run restart-app a
+check "T15: it runs RESTART_COMMAND once" is "$(hooks)" 1
+check "T15: it replaces the app" not is "$(pid_of a)" "$pid"
+
+new_case T14
+counting_app
+service a "HEALTH_CHECK_INTERVAL=60
+RESTART_MIN_INTERVAL=0
+CRASH_RESTART_MAX=1"
+run start a
+touch "$tmp/bad"
+check "T14: restart-app all gives an error code after a failed restart" not run restart-app all
+check "T14: and reports the failure" grep -q '^ERROR: Failed to restart' "$tmp/out"
+check "T14: and no success" not grep -q '^Application restarted' "$tmp/out"
+run status a
+check "T27: status shows a crashed app as crashed" grep -q '^  Status:   crashed' "$tmp/out"
+
 exit "$failed"

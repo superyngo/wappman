@@ -8,14 +8,12 @@ last checked against the tree — not when it was opened.
 ## Open
 
 T1–T31 come from the [2026-12-23 code audit](../audit/2026-12-23-code-audit.md), whose finding ID opens each row.
-T32 was found while fixing T3, T33 and T34 while fixing T10.
+T32 was found while fixing T3, T33 and T34 while fixing T10, T35 while fixing T15.
 Effort: S is one function or file, M is several.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
 | T12 | 2026-12-23 | 2026-12-23 | P2 | H8: macOS is claimed but broken; decided Linux-only | `README.md` Overview, Requirements; `lib/config.sh` `preflight_check` | S | README (both languages) says Linux-only with a true minimum bash version |
-| T14 | 2026-12-23 | 2026-12-23 | P2 | M1: `restart-app all` reports success after a failed restart | `lib/commands.sh` `cmd_restart_app` | S | Failure is printed and exit code is non-zero |
-| T15 | 2026-12-23 | 2026-12-23 | P2 | M2: `restart-app` inside the minimum interval does nothing, reports success, and runs the hook | `lib/app.sh` `restart_app` | S | A skipped restart says so and does not run RESTART_COMMAND |
 | T17 | 2026-12-23 | 2026-12-23 | P2 | M4: `stop` waits for the timeout and leaves a `sleep` behind | `lib/health.sh` `start_health_checker` | S | `stop` ends within 2 s with a 120 s interval, no leftover `sleep` |
 | T18 | 2026-12-23 | 2026-12-23 | P2 | M5: A file change within the minimum interval is lost | `lib/app.sh` `restart_app`; `lib/watcher.sh` `start_inotify_watcher` | M | The app ends up restarted after the last change |
 | T19 | 2026-12-23 | 2026-12-23 | P2 | M6: WATCH_FILES entry with no directory part never triggers | `lib/watcher.sh` `build_watch_paths` | S | It triggers, or `start` rejects it |
@@ -26,11 +24,11 @@ Effort: S is one function or file, M is several.
 | T24 | 2026-12-23 | 2026-12-23 | P2 | M11: Release workflow hides copy errors, has a dead notes fallback, and a movable action tag | `.github/workflows/release.yml` `create-release` | S | Missing file or empty notes fails the job; action pinned to a commit |
 | T25 | 2026-12-23 | 2026-12-23 | P3 | L1: README install steps do not match the archive and folder names | `README.md` Method 3, both languages | S | Steps work as written on the latest release |
 | T26 | 2026-12-23 | 2026-12-23 | P3 | L2: README lists a `starting` state and automatic log rotation that do not exist | `README.md` Service States, Features | S | README matches behaviour |
-| T27 | 2026-12-23 | 2026-12-23 | P3 | L3: `status <name>` shows a crashed app as stopped | `lib/commands.sh` `cmd_status` | S | It shows `crashed` |
 | T29 | 2026-12-23 | 2026-12-23 | P3 | L5: Dead functions, unused variables, a duplicated line | `lib/app.sh` `shutdown_on_crash`, `shutdown_all`; `lib/hooks.sh` `execute_post_start_command` | S | Removed |
 | T30 | 2026-12-23 | 2026-12-23 | P3 | L6: Hook running, process stopping and rotated-log patterns are duplicated | `lib/hooks.sh`; `lib/app.sh`; `lib/commands.sh` | M | One hook runner and one stop routine |
 | T31 | 2026-12-23 | 2026-12-23 | P3 | L7: No `--version` | `wappman` `main` | S | `wappman --version` prints the release version |
 | T34 | 2026-12-23 | 2026-12-23 | P2 | The app and monitors keep other open files of the caller: a pipe on fd 3 hangs, a `flock` stays held | `lib/app.sh` `launch_app`; `lib/health.sh` `start_health_checker`; `lib/watcher.sh` `start_inotify_watcher` | S | A lock held by the caller of `start` is free once the caller ends |
+| T35 | 2026-12-23 | 2026-12-23 | P3 | Several `restart-app` at the same moment restart the app once, but each runs RESTART_COMMAND | `lib/app.sh` `restart_app` | M | The hook runs once per restart, and can still call wappman |
 
 ## Pending verification
 
@@ -75,3 +73,6 @@ that would promote it to Open, and the date it was last re-read.
 | T8 | H4: `log-rotate` disconnects a running app from its log | The log is copied and emptied under a lock on the file, not renamed (`lib/commands.sh` `cmd_log_rotate`); `tests/regression.sh` T8 |
 | T10 | H6: `start` hangs a caller that reads its output | The monitors write to the manager log instead of the caller's output (`lib/health.sh` `start_health_checker`, `lib/watcher.sh` `start_inotify_watcher`); `tests/regression.sh` T10 |
 | T33 | Closing the terminal that ran only `start` ends the monitors | Closed with T10: each monitor has its own process group; `tests/regression.sh` T33 |
+| T15 | M2: `restart-app` inside the minimum interval does nothing, reports success, and runs the hook | The interval is checked before the hook and again under the lock (`lib/app.sh` `started_recently`, `restart_app`), and `lib/commands.sh` `cmd_restart_app` reports it; `tests/regression.sh` T15 |
+| T14 | M1: `restart-app all` reports success after a failed restart | `cmd_restart_app` checks the result; `tests/regression.sh` T14 |
+| T27 | L3: `status <name>` shows a crashed app as stopped | `cmd_status` knows `crashed`; `tests/regression.sh` T27 |

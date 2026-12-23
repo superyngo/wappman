@@ -167,7 +167,7 @@ Service configurations are stored in `~/.config/wappman/<SERVICE_NAME>.conf`. He
 #### Restart and Timeout Settings
 
 - `RESTART_DELAY` - Delay before restart (seconds)
-- `RESTART_MIN_INTERVAL` - Minimum interval between restarts (seconds)
+- `RESTART_MIN_INTERVAL` - Minimum interval between restarts (seconds). Within it, `restart-app` ends with an error and restarts nothing
 - `STOP_TIMEOUT` - Timeout for graceful stop before force kill (seconds). Stopping or restarting the app also ends every process it started, except one that creates its own session (`setsid`, a daemon)
 - `RESTART_COMMAND` - Command executed before every restart (manual, health-check, or file-change triggered); failures only log a warning and do not block the restart
 
@@ -423,7 +423,7 @@ APP_ARGS="--port 8080"
 #### 重啟和超時設定
 
 - `RESTART_DELAY` - 重啟前延遲（秒）
-- `RESTART_MIN_INTERVAL` - 兩次重啟之間的最小間隔（秒）
+- `RESTART_MIN_INTERVAL` - 兩次重啟之間的最小間隔（秒）。在此間隔內執行 `restart-app` 會回報錯誤，不會重啟
 - `STOP_TIMEOUT` - 優雅停止的超時時間，超時後強制終止（秒）。停止或重啟應用程式時，也會結束它啟動的所有程序，但自行建立 session 的程序除外（`setsid`、daemon）
 - `RESTART_COMMAND` - 每次重啟前（手動重啟、健康檢查重啟、文件變更重啟）執行的命令；執行失敗僅記錄警告，不影響重啟流程
 

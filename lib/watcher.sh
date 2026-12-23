@@ -110,7 +110,7 @@ start_inotify_watcher() {
         
         # Always attempt restart, even if app is in crashed state
         # Use || true to prevent subshell exit on failure due to set -e
-        restart_app "$reason" || {
+        restart_app "$reason" || [ "$?" -eq 3 ] || {
           log "inotify: restart attempt failed, but continuing to monitor"
         }
         

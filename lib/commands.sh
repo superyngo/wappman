@@ -381,7 +381,15 @@ cmd_restart_app() {
   fi
   
   echo "Restarting application only..."
-  restart_app "manual"
+  local rc=0
+  restart_app "manual" || rc=$?
+  if [ "$rc" -eq 3 ]; then
+    echo "ERROR: Not restarted: the application was started less than ${RESTART_MIN_INTERVAL}s ago (RESTART_MIN_INTERVAL)."
+    return 1
+  elif [ "$rc" -ne 0 ]; then
+    echo "ERROR: Failed to restart the application. See the manager log: $MANAGER_LOG_FILE"
+    return 1
+  fi
   echo "Application restarted."
 }
 
@@ -611,6 +619,8 @@ cmd_status() {
     fi
   elif [ "$(read_state app STATUS)" = "restarting" ] && live_pid health > /dev/null; then
     echo "  Status:   restarting  (next attempt at the next health check)"
+  elif [ "$(read_state app STATUS)" = "crashed" ]; then
+    echo "  Status:   crashed"
   else
     echo "  Status:   stopped"
   fi

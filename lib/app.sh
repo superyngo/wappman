@@ -2,7 +2,8 @@
 # lib/app.sh - Application lifecycle management
 #
 # Provides: get_args_array(), keeps_retrying(), crash_limit_reached(),
-#           launch_app(), start_app(), app_session(), stop_app(), restart_app(),
+#           launch_app(), start_app(), app_session(), stop_app(),
+#           started_recently(), restart_app(),
 #           handle_failed_app_start(), ensure_monitors_running(),
 #           ensure_inotify_running(), shutdown_on_crash(), shutdown_all()
 # Depends on: log(), read_state(), write_state(), init_state_dir(),
@@ -271,7 +272,15 @@ stop_app() {
   return 0
 }
 
-# The hooks run without the lock, so that they can call wappman for this service
+# True if the app was started less than RESTART_MIN_INTERVAL seconds ago
+started_recently() {
+  local last_start
+  last_start=$(read_state app LAST_START_TIME)
+  (( $(date +%s) - ${last_start:-0} < RESTART_MIN_INTERVAL ))
+}
+
+# The hooks run without the lock, so that they can call wappman for this service.
+# Returns 3 if the app was started too recently, 1 if it failed
 restart_app() {
   local reason="${1:-manual}"
   local wait="-x"
@@ -279,6 +288,11 @@ restart_app() {
   
   # A health check does not queue up behind another restart
   [ "$reason" != "health_check" ] || wait="-n"
+  
+  if started_recently; then
+    log "restart skipped: app was started less than ${RESTART_MIN_INTERVAL}s ago (reason=$reason)"
+    return 3
+  fi
   
   # Execute restart command hook before restarting
   if [ "$reason" != "health_check" ] || ! crash_limit_reached; then
@@ -296,10 +310,12 @@ restart_app() {
     execute_crash_command "restart_failed_after_retries" "$(read_state app CRASH_RESTART_COUNT)"
   fi
   
-  [ "$rc" -eq 0 ]
+  [ "$rc" -ne 2 ] || rc=1
+  return "$rc"
 }
 
-# Returns 2 if the restart failed and the crash hook has to run, 1 if it failed without that
+# Returns 2 if the restart failed and the crash hook has to run, 1 if it failed without that,
+# 3 if the app was started too recently
 restart_app_locked() {
   local reason="$1"
   
@@ -313,18 +329,13 @@ restart_app_locked() {
     return 0
   fi
   
-  # Check debounce
-  local last_start
-  last_start=$(read_state app LAST_START_TIME)
-  last_start=${last_start:-0}
-  
+  # Again: another restart may have finished while waiting
+  if started_recently; then
+    log "restart skipped: app was started less than ${RESTART_MIN_INTERVAL}s ago (reason=$reason)"
+    return 3
+  fi
   local now
   now=$(date +%s)
-  
-  if (( now - last_start < RESTART_MIN_INTERVAL )); then
-    log "restart skipped: debounce (last=${last_start}, now=${now}, min=${RESTART_MIN_INTERVAL}s)"
-    return 0
-  fi
   
   # Only restarts by the health checker count as crash restarts; any other one is a new opportunity
   local crash_count=0
