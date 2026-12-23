@@ -251,7 +251,9 @@ an older version do not use the new lock, and can still start a second copy of t
 - English and Traditional Chinese documentation
 - MIT License
 
-[Unreleased]: https://github.com/superyngo/wappman/compare/v1.0.8...HEAD
+[Unreleased]: https://github.com/superyngo/wappman/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/superyngo/wappman/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/superyngo/wappman/compare/v1.0.8...v1.1.0
 [1.0.8]: https://github.com/superyngo/wappman/compare/v1.0.7...v1.0.8
 [1.0.7]: https://github.com/superyngo/wappman/compare/v1.0.6...v1.0.7
 [1.0.6]: https://github.com/superyngo/wappman/compare/v1.0.5...v1.0.6
