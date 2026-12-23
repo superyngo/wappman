@@ -25,6 +25,7 @@
 ### Requirements
 
 - **Bash** 4.0+
+- **flock** from util-linux (preinstalled on most distributions; the BusyBox version is not enough)
 - **inotify-tools** (only required if file watching is enabled)
 
 #### Installing Dependencies
@@ -235,7 +236,7 @@ wappman/
     ├── health.sh       # Health checker (start_health_checker)
     ├── hooks.sh        # Post-start and crash hooks (execute_post_start_command, execute_crash_command)
     ├── log.sh          # Logging utilities (log)
-    ├── state.sh        # State management (init_state_dir, read_state, write_state)
+    ├── state.sh        # State management (init_state_dir, with_lock, read_state, write_state)
     ├── status.sh       # Status utilities (is_running, live_pid, get_uptime)
     └── watcher.sh      # File watcher (build_watch_paths, start_inotify_watcher)
 ```
@@ -271,6 +272,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 ### 系統需求
 
 - **Bash** 4.0+
+- **flock**，來自 util-linux（多數發行版已預裝；BusyBox 版本不適用）
 - **inotify-tools**（僅在啟用文件監視時需要）
 
 #### 安裝依賴
@@ -481,7 +483,7 @@ wappman/
     ├── health.sh       # 健康檢查器 (start_health_checker)
     ├── hooks.sh        # 啟動後和崩潰鉤子 (execute_post_start_command, execute_crash_command)
     ├── log.sh          # 日誌工具 (log)
-    ├── state.sh        # 狀態管理 (init_state_dir, read_state, write_state)
+    ├── state.sh        # 狀態管理 (init_state_dir, with_lock, read_state, write_state)
     ├── status.sh       # 狀態工具 (is_running, live_pid, get_uptime)
     └── watcher.sh      # 文件監視器 (build_watch_paths, start_inotify_watcher)
 ```

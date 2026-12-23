@@ -115,7 +115,7 @@ execute_post_start_command() {
   # 等待 SUCCESS_CHECK_DELAY 秒
   if [ "${SUCCESS_CHECK_DELAY:-0}" -gt 0 ]; then
     log "post-start: waiting ${SUCCESS_CHECK_DELAY}s before executing verification command"
-    sleep "$SUCCESS_CHECK_DELAY"
+    sleep "$SUCCESS_CHECK_DELAY" 9>&-
   fi
   
   # 記錄即將執行的命令
@@ -134,7 +134,7 @@ execute_post_start_command() {
   local temp_output
   temp_output=$(mktemp)
   
-  eval "$SUCCESS_CHECK_COMMAND" > "$temp_output" 2>&1
+  eval "$SUCCESS_CHECK_COMMAND" > "$temp_output" 2>&1 9>&-
   cmd_exit_code=$?
   
   cmd_output=$(cat "$temp_output")

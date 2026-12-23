@@ -180,6 +180,12 @@ preflight_check() {
     errors=$((errors + 1))
   fi
   
+  # Check flock, including the one option that some versions (busybox) lack
+  if [[ "$(flock --help 2>&1)" != *-w* ]]; then
+    echo "ERROR: flock from util-linux not found. Install the package util-linux."
+    errors=$((errors + 1))
+  fi
+  
   # Check inotifywait if file watching is configured
   if [ -n "${WATCH_FILES:-}" ] || [ -n "${RESTART_FILE:-}" ]; then
     if ! command -v inotifywait &>/dev/null; then

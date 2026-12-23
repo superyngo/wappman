@@ -127,6 +127,18 @@ cmd_start() {
   preflight_check
   init_state_dir
   
+  # The hook runs without the lock, so that it can call wappman for this service
+  local rc=0
+  with_lock -x start_service || rc=$?
+  if [ "$rc" -eq 2 ] && [ -n "${CRASH_COMMAND:-}" ]; then
+    echo "○ Executing crash command"
+    execute_crash_command "startup_failed_after_retries" "$(read_state app CRASH_RESTART_COUNT)"
+  fi
+  [ "$rc" -eq 0 ]
+}
+
+# The part of cmd_start under the lock. Returns 2 if the app is now crashed
+start_service() {
   if is_running; then
     echo "ERROR: Already running. Use 'status' to check or 'stop' first."
     return 1
@@ -173,16 +185,7 @@ cmd_start() {
     fi
     
     # Set crashed state
-    local crash_count
-    crash_count=$(read_state app CRASH_RESTART_COUNT)
-    crash_count=${crash_count:-0}
     write_state app "STATUS=crashed" "CRASH_REASON=startup_failed" "CRASH_TIME=$(date +%s)"
-    
-    # Execute crash command
-    if [ -n "${CRASH_COMMAND:-}" ]; then
-      echo "○ Executing crash command"
-      execute_crash_command "startup_failed_after_retries" "$crash_count"
-    fi
     
     # Start file watcher only (no health checker for crashed apps)
     if build_watch_paths; then
@@ -203,7 +206,7 @@ cmd_start() {
     else
       echo "App output:  merged with manager log"
     fi
-    return 1
+    return 2
   fi
   
   # App started successfully
@@ -260,10 +263,30 @@ cmd_stop() {
   
   init_state_dir
   
-  local stopped=0
+  STOPPED=0
   
-  # Stop in order: health → inotify → app
-  for proc in health inotify app; do
+  # Monitors first, without the lock: this ends a restart that one of them is doing
+  stop_components health inotify
+  
+  with_lock -n true || echo "Waiting for another wappman command on $SERVICE_NAME to finish..."
+  # Monitors again: that other command may have started them
+  if ! with_lock -w60 stop_components health inotify app; then
+    echo "ERROR: Another wappman command is still working on $SERVICE_NAME. Nothing more was stopped; try again."
+    return 1
+  fi
+  
+  echo ""
+  if [ "$STOPPED" -gt 0 ]; then
+    echo "Stopped $STOPPED component(s)."
+  else
+    echo "No components were running."
+  fi
+}
+
+# Stop the given components in order, counting them in STOPPED
+stop_components() {
+  local proc
+  for proc in "$@"; do
     local pid_file="$STATE_DIR/${proc}.pid"
     
     if [ ! -f "$pid_file" ]; then
@@ -315,19 +338,13 @@ cmd_stop() {
     
     rm -f "$pid_file" 2>/dev/null || true
     write_state "$proc" "STATUS=stopped" "PID="
-    stopped=$((stopped + 1))
+    STOPPED=$((STOPPED + 1))
   done
-  
-  echo ""
-  if [ "$stopped" -gt 0 ]; then
-    echo "Stopped $stopped component(s)."
-  else
-    echo "No components were running."
-  fi
+  return 0
 }
 
 cmd_restart() {
-  cmd_stop
+  cmd_stop || return 1
   sleep 1
   cmd_start
 }
@@ -347,7 +364,10 @@ cmd_restart_app() {
 
 cmd_restart_monitor() {
   init_state_dir
-  
+  with_lock -x restart_monitor_locked
+}
+
+restart_monitor_locked() {
   echo "Restarting monitor components (health checker and file watcher)..."
   echo ""
   
@@ -440,7 +460,10 @@ cmd_restart_monitor() {
 
 cmd_clean() {
   init_state_dir
-  
+  with_lock -x clean_locked
+}
+
+clean_locked() {
   echo "Cleaning state directory..."
   echo ""
   
@@ -451,9 +474,9 @@ cmd_clean() {
     return 1
   fi
   
-  # Remove all state files
+  # Remove all state files, but not the lock: whoever waits for it would then hold another one
   local removed=0
-  for file in "$STATE_DIR"/*.{pid,id,state}; do
+  for file in "$STATE_DIR"/*.{pid,id,state} "$STATE_DIR"/*.state.tmp*; do
     if [ -f "$file" ]; then
       rm -f "$file"
       echo "Removed: $(basename "$file")"
@@ -767,7 +790,10 @@ cmd_del() {
   echo ""
 
   init_state_dir
+  with_lock -x del_locked
+}
 
+del_locked() {
   # Check if anything is running
   if is_running; then
     echo "ERROR: Components are still running. Please stop first."

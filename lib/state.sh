@@ -1,7 +1,7 @@
 #!/bin/bash
 # lib/state.sh - State directory management
 #
-# Provides: init_state_dir(), read_state(), write_state()
+# Provides: init_state_dir(), with_lock(), read_state(), write_state()
 # Depends on: STATE_DIR (global)
 
 init_state_dir() {
@@ -9,6 +9,16 @@ init_state_dir() {
     echo "ERROR: Failed to create state directory: $STATE_DIR"
     exit 1
   }
+}
+
+# Run a function while holding the service's lock. $1 is how to wait for it, as an option of flock:
+# -x forever, -n not at all, -w60 a minute. Returns 75 if the lock is still busy then.
+# A group, not a subshell: the function must see its own $BASHPID and set variables.
+# Whatever outlives the function (app, monitors) or runs long needs 9>&-, or it keeps the lock.
+with_lock() {
+  local wait="$1"
+  shift
+  { flock "$wait" 9 || return 75; "$@"; } 9>"$STATE_DIR/lock"
 }
 
 read_state() {
@@ -27,7 +37,7 @@ write_state() {
   local component="$1"
   shift
   local state_file="$STATE_DIR/${component}.state"
-  local temp_file="${state_file}.tmp"
+  local temp_file="${state_file}.tmp.$BASHPID"
   
   # Remove existing temp file if present
   [ -f "$temp_file" ] && rm -f "$temp_file"

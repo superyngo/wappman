@@ -14,7 +14,6 @@ Effort: S is one function or file, M is several.
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
 | T5 | 2026-12-23 | 2026-12-23 | P1 | H1: CRASH_RESTART_MAX: 0 gives up after one retry, N never limits an app that dies slowly | `lib/app.sh` `handle_failed_app_start`, `restart_app` | M | 0 retries without limit; N stops after N; count resets after 60 s up, configurable |
-| T6 | 2026-12-23 | 2026-12-23 | P1 | H2: No locking: concurrent restarts leave untracked app copies | `lib/app.sh` `restart_app`; `lib/state.sh` `write_state` | M | Concurrent `restart-app` calls leave exactly one instance |
 | T7 | 2026-12-23 | 2026-12-23 | P1 | H3: `stop` leaves child processes running | `lib/app.sh` `start_app`, `stop_app`; `lib/commands.sh` `cmd_stop` | M | No child of a wrapper script survives `stop` |
 | T8 | 2026-12-23 | 2026-12-23 | P1 | H4: `log-rotate` disconnects a running app from its log | `lib/commands.sh` `cmd_log_rotate` | S | App output reaches the current log after rotation |
 | T9 | 2026-12-23 | 2026-12-23 | P1 | H5: SUCCESS_CHECK_COMMAND has no timeout and `exit` in it ends wappman | `lib/hooks.sh` `execute_post_start_command` | S | `exit 1` and a hanging check both count as a failed check |
@@ -72,3 +71,4 @@ that would promote it to Open, and the date it was last re-read.
 | T16 | M3: One failed preflight aborts the rest of `start all` | Closed with T2; `tests/regression.sh` T16 |
 | T3 | C3: Health checker kills itself on a failed restart, so CRASH_COMMAND never runs | The health checker no longer kills itself and cleans up before it exits; `tests/regression.sh` T3 |
 | T4 | C4: A stale PID file makes `stop` kill an unrelated process | PIDs are checked against a recorded boot ID and start time (`lib/status.sh` `live_pid`); `tests/regression.sh` T4 |
+| T6 | H2: No locking: concurrent restarts leave untracked app copies | One `flock` per service (`lib/state.sh` `with_lock`); state files have a temp name per process; `tests/regression.sh` T6 |

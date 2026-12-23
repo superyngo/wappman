@@ -150,6 +150,99 @@ check "T4: a service started by an older version can be stopped" not alive "$pid
 run start a
 run stop a
 run clean a
-check "T4: clean leaves no files" test -z "$(ls -A "$(state a)")"
+check "T4: clean leaves nothing but the lock" test "$(ls -A "$(state a)")" = lock
+
+# The app counts its starts, dies at once while $tmp/bad exists, and follows $tmp/plan if there is one.
+counting_app() { # shell code run at each start
+    cat >"$tmp/app" <<APP
+#!/bin/bash
+echo x >>'$tmp/starts'
+[ ! -e '$tmp/bad' ] || exit 1
+${1:-}
+while :; do sleep 0.2; done
+APP
+}
+starts() { wc -l <"$tmp/starts"; }
+hooks() { cat "$tmp/hook" 2>/dev/null | wc -l; }
+copies() { pgrep -fc "$tmp/app" || true; }
+is() { # actual, expected: like test, but says what it got
+    [ "$1" = "$2" ] || { echo "got '$1', expected '$2'" >>"$tmp/out"; return 1; }
+}
+wait_for() { # seconds, command...
+    local tries="$(($1 * 5))"
+    shift
+    while [ "$tries" -gt 0 ]; do
+        "$@" && return
+        sleep 0.2
+        tries=$((tries - 1))
+    done
+    return 1
+}
+status_is() { grep -qs "^STATUS=$1" "$(state a)/app.state"; }
+at_once() { # command: three callers at the same time
+    local _ pids=()
+    for _ in 1 2 3; do
+        timeout 60 "$wappman" "$1" a >>"$tmp/out" 2>&1 </dev/null &
+        pids+=("$!")
+    done
+    wait "${pids[@]}"
+}
+
+for round in 1 2 3; do
+    for command in start restart-app; do
+        new_case "T6-$command-$round"
+        counting_app
+        service a "RESTART_MIN_INTERVAL=0"
+        [ "$command" = start ] || run start a
+        at_once "$command"
+        check "T6: three $command at once leave one copy ($round)" is "$(copies)" 1
+        check "T6: three $command at once print no file errors ($round)" not grep -q 'No such file\|File exists' "$tmp/out"
+        run stop a
+        check "T6: stop leaves no copy after three $command ($round)" is "$(copies)" 0
+    done
+done
+
+new_case T6-stop
+counting_app
+service a "RESTART_MIN_INTERVAL=0
+RESTART_DELAY=3"
+run start a
+timeout 60 "$wappman" restart-app a >/dev/null 2>&1 </dev/null &
+restart=$!
+sleep 1
+check "T6: the lock is held during a restart" not flock -n "$(state a)/lock" true
+run stop a
+wait "$restart"
+sleep 1
+check "T6: stop during a restart leaves no copy" is "$(copies)" 0
+
+new_case T6-health
+counting_app "[ ! -e '$tmp/once' ] || { rm '$tmp/once'; exit 1; }"
+service a "HEALTH_CHECK_INTERVAL=1
+RESTART_MIN_INTERVAL=0
+RESTART_DELAY=2
+CRASH_RESTART_MAX=3"
+run start a
+touch "$tmp/once"
+run restart-app a
+sleep 4
+check "T6: a health check does not join a running restart" is "$(starts)" 3
+check "T6: the running app does not hold the lock" flock -n "$(state a)/lock" true
+
+new_case T6-hook
+counting_app
+service a "HEALTH_CHECK_INTERVAL=1
+RESTART_MIN_INTERVAL=0
+STOP_TIMEOUT=5
+CRASH_RESTART_MAX=1
+CRASH_COMMAND='rm -f $tmp/bad; $wappman start a >$tmp/hook-out 2>&1 </dev/null; echo \$? >$tmp/hook'"
+run start a
+touch "$tmp/bad"
+kill "$(pid_of a)"
+wait_for 15 test -s "$tmp/hook"
+sleep 2
+check "T6: a crash hook can start the service again" is "$(cat "$tmp/hook" 2>/dev/null)" 0
+check "T6: the service started by the hook runs" is "$(copies)" 1
+check "T6: the service started by the hook has a health checker" alive "$(pid_of a health)"
 
 exit "$failed"

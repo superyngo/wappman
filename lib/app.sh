@@ -7,6 +7,7 @@
 # Depends on: log(), read_state(), write_state(), init_state_dir(),
 #             execute_post_start_command(), execute_crash_command(),
 #             start_health_checker(), start_inotify_watcher(), build_watch_paths(),
+#             with_lock(),
 #             APP_EXEC, APP_ARGS, APP_LOG_FILE, MANAGER_LOG_FILE,
 #             STATE_DIR, STOP_TIMEOUT, RESTART_DELAY, RESTART_MIN_INTERVAL,
 #             CRASH_RESTART_MAX, HEALTH_CHECK_INTERVAL (globals)
@@ -48,7 +49,7 @@ handle_failed_app_start() {
     # Apply restart delay if configured
     if [ "${RESTART_DELAY:-0}" -gt 0 ]; then
       log "failure-restart: waiting ${RESTART_DELAY}s before attempt"
-      sleep "$RESTART_DELAY"
+      sleep "$RESTART_DELAY" 9>&-
     fi
     
     # Stop any existing app process
@@ -70,9 +71,9 @@ handle_failed_app_start() {
     mkdir -p "$(dirname "$app_output_log")"
     
     if [ "${#args_array[@]}" -gt 0 ]; then
-      "$APP_EXEC" "${args_array[@]}" >> "$app_output_log" 2>&1 &
+      "$APP_EXEC" "${args_array[@]}" >> "$app_output_log" 2>&1 9>&- &
     else
-      "$APP_EXEC" >> "$app_output_log" 2>&1 &
+      "$APP_EXEC" >> "$app_output_log" 2>&1 9>&- &
     fi
     
     local app_pid=$!
@@ -159,9 +160,9 @@ start_app() {
   mkdir -p "$(dirname "$app_output_log")"
   
   if [ "${#args_array[@]}" -gt 0 ]; then
-    "$APP_EXEC" "${args_array[@]}" >> "$app_output_log" 2>&1 &
+    "$APP_EXEC" "${args_array[@]}" >> "$app_output_log" 2>&1 9>&- &
   else
-    "$APP_EXEC" >> "$app_output_log" 2>&1 &
+    "$APP_EXEC" >> "$app_output_log" 2>&1 9>&- &
   fi
   
   local app_pid=$!
@@ -239,11 +240,45 @@ stop_app() {
   return 0
 }
 
+# The hooks run without the lock, so that they can call wappman for this service
 restart_app() {
   local reason="${1:-manual}"
+  local wait="-x"
+  local rc=0
+  
+  # A health check does not queue up behind another restart
+  [ "$reason" != "health_check" ] || wait="-n"
   
   # Execute restart command hook before restarting
   execute_restart_command "$reason"
+  
+  with_lock "$wait" restart_app_locked "$reason" || rc=$?
+  
+  if [ "$rc" -eq 75 ]; then
+    log "restart skipped: another command is already working on this service (reason=$reason)"
+    return 0
+  fi
+  
+  if [ "$rc" -eq 2 ]; then
+    execute_crash_command "restart_failed_after_retries" "$(read_state app CRASH_RESTART_COUNT)"
+  fi
+  
+  [ "$rc" -eq 0 ]
+}
+
+# Returns 2 if the app is now crashed
+restart_app_locked() {
+  local reason="$1"
+  
+  # Things may have changed while waiting for the lock
+  if ! is_running; then
+    log "restart skipped: service was stopped (reason=$reason)"
+    return 1
+  fi
+  if [ "$reason" = "health_check" ] && live_pid app > /dev/null; then
+    log "restart skipped: app is running again (reason=$reason)"
+    return 0
+  fi
   
   # Check debounce
   local last_start
@@ -261,7 +296,7 @@ restart_app() {
   # Apply restart delay if configured
   if [ "${RESTART_DELAY:-0}" -gt 0 ]; then
     log "restart delayed: waiting ${RESTART_DELAY}s before restart (reason=${reason})"
-    sleep "$RESTART_DELAY"
+    sleep "$RESTART_DELAY" 9>&-
   fi
   
   # Check if this is a manual/file-triggered restart (reset crash count for new attempts)
@@ -308,19 +343,18 @@ restart_app() {
     # Stop health checker (no app to monitor), unless it is the caller: it exits by itself
     local health_pid
     health_pid=$(live_pid health || true)
-    if [ -n "$health_pid" ] && [ "$health_pid" != "$BASHPID" ]; then
-      log "stopping health checker (pid=$health_pid) due to app failure"
-      kill "$health_pid" 2>/dev/null || true
-      sleep 0.5
-      if kill -0 "$health_pid" 2>/dev/null; then
-        kill -9 "$health_pid" 2>/dev/null || true
+    if [ -n "$health_pid" ]; then
+      if [ "$health_pid" != "$BASHPID" ]; then
+        log "stopping health checker (pid=$health_pid) due to app failure"
+        kill "$health_pid" 2>/dev/null || true
+        sleep 0.5
+        if kill -0 "$health_pid" 2>/dev/null; then
+          kill -9 "$health_pid" 2>/dev/null || true
+        fi
       fi
       rm -f "$STATE_DIR/health.pid" 2>/dev/null || true
       write_state health "STATUS=stopped" "PID="
     fi
-    
-    # Execute crash command
-    execute_crash_command "restart_failed_after_retries" "$crash_count"
     
     # Ensure inotify is running (if configured)
     ensure_inotify_running
@@ -328,7 +362,7 @@ restart_app() {
     write_state app "STATUS=crashed" "CRASH_REASON=restart_failed" "CRASH_TIME=$(date +%s)"
     
     log "system in degraded mode: app crashed, health checker stopped, file watcher active"
-    return 1
+    return 2
   fi
   
   # App started successfully

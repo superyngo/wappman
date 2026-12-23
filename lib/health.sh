@@ -3,7 +3,18 @@
 #
 # Provides: start_health_checker()
 # Depends on: log(), read_state(), write_state(), restart_app(),
+#             with_lock(), live_pid(), save_pid(),
 #             STATE_DIR, HEALTH_CHECK_INTERVAL (globals)
+
+# One look at the app, under the lock. Returns 0 if it runs, 1 if it is down, 2 if it was given up
+check_app() {
+  if [ "$(read_state app STATUS)" = "crashed" ]; then
+    rm -f "$STATE_DIR/health.pid"
+    write_state health "STATUS=stopped" "PID="
+    return 2
+  fi
+  live_pid app > /dev/null
+}
 
 start_health_checker() {
   (
@@ -18,21 +29,16 @@ start_health_checker() {
     while true; do
       sleep "$HEALTH_CHECK_INTERVAL"
       
-      # Check if app is in crashed state (don't try to restart crashed apps)
-      local app_status
-      app_status=$(read_state app STATUS)
+      # Another command is starting, stopping or restarting this service: leave it alone
+      local rc=0
+      with_lock -n check_app || rc=$?
       
-      if [ "$app_status" = "crashed" ]; then
+      if [ "$rc" -eq 75 ]; then
+        log "health check: skipped, another command is working on this service"
+      elif [ "$rc" -eq 2 ]; then
         log "health check: app is in crashed state, health checker stopping"
-        rm -f "$STATE_DIR/health.pid"
-        write_state health "STATUS=stopped" "PID="
         exit 0
-      fi
-      
-      local app_pid
-      app_pid=$(live_pid app || true)
-      
-      if [ -z "$app_pid" ]; then
+      elif [ "$rc" -ne 0 ]; then
         log "health check: app not running, triggering restart..."
         checks_fail=$((checks_fail + 1))
         write_state health "CHECKS_FAIL=$checks_fail" "LAST_CHECK_TIME=$(date +%s)"
@@ -41,12 +47,9 @@ start_health_checker() {
         # Use || true to prevent subshell exit on failure due to set -e
         restart_app "health_check" || true
         
-        # After restart attempt, check if app is now in crashed state
-        app_status=$(read_state app STATUS)
-        if [ "$app_status" = "crashed" ]; then
-          log "health check: app crashed after restart attempt, health checker stopping"
-          rm -f "$STATE_DIR/health.pid"
-          write_state health "STATUS=stopped" "PID="
+        # After giving up, this checker is no longer the recorded one; a crash hook may have started another
+        if [ "$(cat "$STATE_DIR/health.pid" 2>/dev/null)" != "$BASHPID" ]; then
+          log "health check: app was given up, health checker stopping"
           exit 0
         fi
       else
@@ -54,7 +57,7 @@ start_health_checker() {
         write_state health "CHECKS_OK=$checks_ok" "LAST_CHECK_TIME=$(date +%s)"
       fi
     done
-  ) &
+  ) 9>&- &
   
   local health_pid=$!
   save_pid health "$health_pid"

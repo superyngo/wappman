@@ -116,7 +116,7 @@ start_inotify_watcher() {
         fi
       fi
     done
-  ) &
+  ) 9>&- &
   
   local inotify_pid=$!
   save_pid inotify "$inotify_pid"

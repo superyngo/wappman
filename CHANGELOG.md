@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-23
+
+- fix: one lock per service, so commands, health checks and file changes can no longer start or stop the same app at
+  once and leave copies that `stop` cannot find. `stop` waits up to 60 s for a running command. CRASH_COMMAND now runs
+  after the service is marked `crashed`, so it can call `wappman start`. Needs `flock` from util-linux (BACKLOG T6)
+
 ## [1.0.8] - 2026-12-23
 
 ### Fixed
