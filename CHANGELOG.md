@@ -7,12 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### 2026-12-23
+## [1.2.3] - 2026-12-23
 
 **After upgrading, run `wappman restart-monitor <name>` for each running service with a health check or file watching.**
 Monitors started by an older version keep the old behaviour, and one that a closed terminal ended stays down until then.
 
-#### Fixed
+### Fixed
 
 - `start`, `restart`, `restart-monitor` and `restart-app` no longer hang a caller that reads their output, such as
   `wappman start x | cat` or `out=$(wappman start x)`. The health checker and file watcher kept that output open. They
@@ -288,7 +288,8 @@ an older version do not use the new lock, and can still start a second copy of t
 - English and Traditional Chinese documentation
 - MIT License
 
-[Unreleased]: https://github.com/superyngo/wappman/compare/v1.2.2...HEAD
+[Unreleased]: https://github.com/superyngo/wappman/compare/v1.2.3...HEAD
+[1.2.3]: https://github.com/superyngo/wappman/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/superyngo/wappman/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/superyngo/wappman/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/superyngo/wappman/compare/v1.1.0...v1.2.0
