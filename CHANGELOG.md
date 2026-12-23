@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-23
+
+### Fixed
+
+- `start all`, `status all` and the other `all` commands no longer mix up settings between services, and one broken
+  service no longer stops the rest.
+- CRASH_COMMAND now runs, and the service is marked `crashed`, when the health checker cannot restart an app. With the
+  default `CRASH_RESTART_MAX=0` this happens after one retry, so crash alerts may appear that were missing before.
+- `stop` no longer kills an unrelated process that reused an old PID, and `start` no longer refuses because of one.
+  Services started by v1.0.7 or older can still be managed after upgrading.
+
 ### 2026-12-23
 
 - test: make the regression tests run on Ubuntu 26.04, the current CI image
@@ -181,7 +192,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - English and Traditional Chinese documentation
 - MIT License
 
-[Unreleased]: https://github.com/superyngo/wappman/compare/v1.0.7...HEAD
+[Unreleased]: https://github.com/superyngo/wappman/compare/v1.0.8...HEAD
+[1.0.8]: https://github.com/superyngo/wappman/compare/v1.0.7...v1.0.8
 [1.0.7]: https://github.com/superyngo/wappman/compare/v1.0.6...v1.0.7
 [1.0.6]: https://github.com/superyngo/wappman/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/superyngo/wappman/compare/v1.0.4...v1.0.5
