@@ -16,7 +16,6 @@ The owner wants no more releases until every open row is done; they then go out 
 |---|---|---|---|---|---|---|---|
 | T24 | 2026-12-23 | 2026-12-23 | P2 | M11: Release workflow hides copy errors, has a dead notes fallback, and a movable action tag | `.github/workflows/release.yml` `create-release` | S | Missing file or empty notes fails the job; action pinned to a commit |
 | T30 | 2026-12-23 | 2026-12-23 | P3 | L6: Hook running, process stopping and rotated-log patterns are duplicated | `lib/hooks.sh`; `lib/app.sh`; `lib/commands.sh` | M | One hook runner and one stop routine |
-| T31 | 2026-12-23 | 2026-12-23 | P3 | L7: No `--version` | `wappman` `main` | S | `wappman --version` prints the release version |
 
 ## Pending verification
 
@@ -78,3 +77,4 @@ that would promote it to Open, and the date it was last re-read.
 | T36 | `restart-monitor` while a restart waits for the minimum interval forgets that restart, so the app keeps the old file content | The waiting restart is kept in the state file and the next watcher takes it over (`lib/watcher.sh` `start_inotify_watcher`); `tests/regression.sh` T36 |
 | T34 | The app and monitors keep other open files of the caller: a pipe on fd 3 hangs, a `flock` stays held | The app and both monitors close every open file above 2 (`lib/state.sh` `close_files`); `tests/regression.sh` T34 |
 | T35 | Several `restart-app` at the same moment restart the app once, but each runs RESTART_COMMAND | Hook and restart are claimed together, and other callers wait (`lib/app.sh` `claim_restart`, `restart_app`); `tests/regression.sh` T35 |
+| T31 | L7: No `--version` | `WAPPMAN_VERSION` in `wappman`; the release workflow compares it with the tag; `tests/regression.sh` T31 |

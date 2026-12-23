@@ -973,6 +973,7 @@ Commands:
   log-rotate <SERVICE_NAME|all> Rotate log files and delete old ones
   clean   <SERVICE_NAME|all>    Clean state files (must stop first)
   del     <SERVICE_NAME>        Delete service (config, state, logs)
+  --version                     Show the version of wappman
 
 Configuration:
   Service configs are stored in: ${CONF_DIR}/

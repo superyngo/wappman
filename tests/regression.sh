@@ -955,4 +955,8 @@ wait "$!" 2>/dev/null
 check "T35: a restart that was killed does not block the next" run restart-app a
 check "T35: which restarts the app" is "$(starts)" 2
 
+new_case T31
+run --version
+check "T31: --version prints the version" grep -Eqx 'wappman [0-9]+\.[0-9]+\.[0-9]+' "$tmp/out"
+
 exit "$failed"

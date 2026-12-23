@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-12-23
 
+#### Added
+
+- `wappman --version` prints the version.
+
 #### Security
 
 - New config and log files can be read only by their owner (mode 600). They used to get the default mode, usually 644, so

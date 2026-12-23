@@ -142,6 +142,7 @@ APP_ARGS="--port 8080"
 | `log-rotate <name\|all>`      | Rotate and clean old logs                    |
 | `clean <name\|all>`           | Clean state files                            |
 | `del <name>`                  | Delete a service: config, logs and state files (asks first) |
+| `--version`                   | Show the version of wappman                  |
 
 ### Configuration Options
 
@@ -403,6 +404,7 @@ APP_ARGS="--port 8080"
 | `log-rotate <名稱\|all>`      | 輪替和清理舊日誌                |
 | `clean <名稱\|all>`           | 清理狀態文件                    |
 | `del <名稱>`                  | 刪除服務：配置、日誌與狀態文件（會先詢問） |
+| `--version`                   | 顯示 wappman 的版本             |
 
 ### 配置選項
 

@@ -24,6 +24,10 @@ jobs:
         id: extract_version
         run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
 
+      - name: Check that the tag is the version of wappman
+        run: |
+          [ "$(./wappman --version)" = "wappman ${GITHUB_REF_NAME#v}" ]
+
       - name: Create release archive
         run: |
           VERSION="${{ steps.extract_version.outputs.VERSION }}"
