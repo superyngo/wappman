@@ -12,7 +12,6 @@ Effort: S is one function or file, M is several.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| T1 | 2026-12-23 | 2026-12-23 | P0 | C1: v1.0.6 template has a stray `e` line, so new services cannot start; fixed on main, unreleased | `lib/config.sh` `create_config_template` at tag v1.0.6 | S | v1.0.7 released; its archive passes config-then-start; notes explain repairing old configs |
 | T2 | 2026-12-23 | 2026-12-23 | P0 | C2: Settings leak between services in `all` commands | `wappman` `execute_for_all`; `lib/commands.sh` `cmd_status_all`; `lib/config.sh` `load_config` | S | With minimal configs, `start all` starts each service and `status all` matches each `status` |
 | T3 | 2026-12-23 | 2026-12-23 | P0 | C3: Health checker kills itself on a failed restart, so CRASH_COMMAND never runs | `lib/app.sh` `restart_app`; `lib/health.sh` `start_health_checker` | S | Hook runs once and state is `crashed` after a health-detected crash |
 | T4 | 2026-12-23 | 2026-12-23 | P0 | C4: A stale PID file makes `stop` kill an unrelated process | `lib/status.sh` `is_running`; `lib/app.sh` `stop_app`; `lib/commands.sh` `cmd_stop` | M | A PID file naming another process is ignored by `start` and `stop` |
@@ -70,3 +69,4 @@ that would promote it to Open, and the date it was last re-read.
 | ID | Finding | Closed by |
 |---|---|---|
 | T13 | H9: No tests; releases publish unchecked | `.github/workflows/ci.yml` and `tests/smoke.sh`, first used by v1.0.7 |
+| T1 | C1: v1.0.6 template has a stray `e` line, so new services cannot start | v1.0.7 (`b212dc5`); published archive passes `tests/smoke.sh` |

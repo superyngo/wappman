@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-23
+
+- docs: close BACKLOG T1, verified on the published v1.0.7 archive
+
 ## [1.0.7] - 2026-12-23
 
 ### Fixed
