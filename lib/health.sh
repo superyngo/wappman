@@ -28,6 +28,10 @@ check_app() {
 }
 
 start_health_checker() {
+  mkdir -p "$(dirname "$MANAGER_LOG_FILE")"
+  # Own process group (set -m), or closing the terminal that ran wappman would end the monitor.
+  # No output to the caller: whoever reads it would wait until the monitor ends
+  set -m
   (
     trap 'log "health checker stopping"; exit 0' SIGTERM SIGINT
     
@@ -68,7 +72,8 @@ start_health_checker() {
         write_state health "CHECKS_OK=$checks_ok" "LAST_CHECK_TIME=$(date +%s)"
       fi
     done
-  ) 9>&- &
+  ) </dev/null >>"$MANAGER_LOG_FILE" 2>&1 9>&- &
+  set +m
   
   local health_pid=$!
   save_pid health "$health_pid"

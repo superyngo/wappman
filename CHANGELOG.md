@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-23
+
+**After upgrading, run `wappman restart-monitor <name>` for each running service with a health check or file watching.**
+Monitors started by an older version keep the old behaviour, and one that a closed terminal ended stays down until then.
+
+#### Fixed
+
+- `start`, `restart`, `restart-monitor` and `restart-app` no longer hang a caller that reads their output, such as
+  `wappman start x | cat` or `out=$(wappman start x)`. The health checker and file watcher kept that output open. They
+  now write to the manager log.
+- The health checker and file watcher keep running when the terminal that ran only `wappman start` closes, as with
+  `ssh -t host wappman start x`. They used to end silently, and a crashed app was then not restarted.
+
 ## [1.2.2] - 2026-12-23
 
 **After upgrading, run `wappman restart-app <name>` for each running service whose log was rotated by an older version.**

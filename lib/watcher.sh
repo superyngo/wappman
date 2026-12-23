@@ -59,6 +59,10 @@ build_watch_paths() {
 }
 
 start_inotify_watcher() {
+  mkdir -p "$(dirname "$MANAGER_LOG_FILE")"
+  # Own process group (set -m), or closing the terminal that ran wappman would end the monitor.
+  # No output to the caller: whoever reads it would wait until the monitor ends
+  set -m
   (
     # Ensure this subshell and all children terminate together
     trap 'pkill -P $$; log "inotify watcher stopping"; exit 0' SIGTERM SIGINT
@@ -116,7 +120,8 @@ start_inotify_watcher() {
         fi
       fi
     done
-  ) 9>&- &
+  ) </dev/null >>"$MANAGER_LOG_FILE" 2>&1 9>&- &
+  set +m
   
   local inotify_pid=$!
   save_pid inotify "$inotify_pid"

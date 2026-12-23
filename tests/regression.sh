@@ -19,7 +19,7 @@ new_case() {
     chmod +x "$tmp/app"
 }
 
-# Output goes to a file: the monitors keep stdout open, so a pipe would hang.
+# Output goes to a file, so that a monitor that keeps stdout open (T10) cannot hang the other checks.
 run() { timeout 60 "$wappman" "$@" >"$tmp/out" 2>&1 </dev/null; }
 
 service() { # name, extra config lines
@@ -654,5 +654,43 @@ before="$(cat "$logs/app_a.log")"
 check "T8: a failed copy gives an error code" grep -qx 'rc=1' "$tmp/out"
 check "T8: a failed copy keeps the log" is "$(cat "$logs/app_a.log")" "$before"
 check "T8: a failed copy leaves no partial file" is "$(files_in "$logs")" "app_a.log wappman_a.log"
+
+# Runs wappman with its output read through a pipe; fails if the reader has to wait for the monitors
+piped() { timeout 15 bash -c '"$0" "$@" 2>&1 | cat' "$wappman" "$@" >"$tmp/out" </dev/null; }
+# Runs wappman as the only command of a terminal, which closes when it ends
+in_terminal() { timeout 20 script -qec "'$wappman' $*" /dev/null >"$tmp/out" 2>&1 </dev/null; sleep 1; }
+
+new_case T10
+touch "$tmp/watched"
+service health "HEALTH_CHECK_INTERVAL=1
+RESTART_MIN_INTERVAL=0"
+service watch "WATCH_FILES=$tmp/watched"
+service bad "APP_EXEC=/bin/false
+HEALTH_CHECK_INTERVAL=1
+CRASH_RESTART_MAX=0"
+check "T10: start with a health checker returns to a reader" piped start health
+check "T10: the health checker runs after that" alive "$(pid_of health health)"
+check "T10: restart-monitor returns to a reader" piped restart-monitor health
+check "T10: restart returns to a reader" piped restart health
+kill -9 "$(pid_of health health)"
+check "T10: restart-app that starts a dead monitor returns to a reader" piped restart-app health
+check "T10: that monitor runs" alive "$(pid_of health health)"
+check "T10: start with a file watcher returns to a reader" piped start watch
+check "T10: the file watcher runs after that" alive "$(pid_of watch inotify)"
+check "T10: start of an app that fails returns to a reader" piped start bad
+run stop bad
+kill -9 "$(pid_of health health)"
+rm -r "$XDG_STATE_HOME/wappman/logs"
+run restart-monitor health
+check "T10: a monitor starts without a log folder" alive "$(pid_of health health)"
+
+new_case T33
+touch "$tmp/watched"
+service a "HEALTH_CHECK_INTERVAL=1
+WATCH_FILES=$tmp/watched"
+in_terminal start a
+check "T33: the app runs after its terminal closed" runs a
+check "T33: the health checker runs after its terminal closed" alive "$(pid_of a health)"
+check "T33: the file watcher runs after its terminal closed" alive "$(pid_of a inotify)"
 
 exit "$failed"
