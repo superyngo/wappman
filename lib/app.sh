@@ -305,10 +305,10 @@ restart_app() {
     # Ensure app is stopped
     stop_app
     
-    # Stop health checker (no app to monitor)
+    # Stop health checker (no app to monitor), unless it is the caller: it exits by itself
     local health_pid
     health_pid=$(cat "$STATE_DIR/health.pid" 2>/dev/null || true)
-    if [ -n "$health_pid" ] && kill -0 "$health_pid" 2>/dev/null; then
+    if [ -n "$health_pid" ] && [ "$health_pid" != "$BASHPID" ] && kill -0 "$health_pid" 2>/dev/null; then
       log "stopping health checker (pid=$health_pid) due to app failure"
       kill "$health_pid" 2>/dev/null || true
       sleep 0.5

@@ -8,11 +8,11 @@ last checked against the tree — not when it was opened.
 ## Open
 
 T1–T31 come from the [2026-12-23 code audit](../audit/2026-12-23-code-audit.md), whose finding ID opens each row.
+T32 was found while fixing T3.
 Effort: S is one function or file, M is several.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| T3 | 2026-12-23 | 2026-12-23 | P0 | C3: Health checker kills itself on a failed restart, so CRASH_COMMAND never runs | `lib/app.sh` `restart_app`; `lib/health.sh` `start_health_checker` | S | Hook runs once and state is `crashed` after a health-detected crash |
 | T4 | 2026-12-23 | 2026-12-23 | P0 | C4: A stale PID file makes `stop` kill an unrelated process | `lib/status.sh` `is_running`; `lib/app.sh` `stop_app`; `lib/commands.sh` `cmd_stop` | M | A PID file naming another process is ignored by `start` and `stop` |
 | T5 | 2026-12-23 | 2026-12-23 | P1 | H1: CRASH_RESTART_MAX: 0 gives up after one retry, N never limits an app that dies slowly | `lib/app.sh` `handle_failed_app_start`, `restart_app` | M | 0 retries without limit; N stops after N; count resets after 60 s up, configurable |
 | T6 | 2026-12-23 | 2026-12-23 | P1 | H2: No locking: concurrent restarts leave untracked app copies | `lib/app.sh` `restart_app`; `lib/state.sh` `write_state` | M | Concurrent `restart-app` calls leave exactly one instance |
@@ -39,6 +39,7 @@ Effort: S is one function or file, M is several.
 | T29 | 2026-12-23 | 2026-12-23 | P3 | L5: Dead functions, unused variables, a duplicated line | `lib/app.sh` `shutdown_on_crash`, `shutdown_all`; `lib/hooks.sh` `execute_post_start_command` | S | Removed |
 | T30 | 2026-12-23 | 2026-12-23 | P3 | L6: Hook running, process stopping and rotated-log patterns are duplicated | `lib/hooks.sh`; `lib/app.sh`; `lib/commands.sh` | M | One hook runner and one stop routine |
 | T31 | 2026-12-23 | 2026-12-23 | P3 | L7: No `--version` | `wappman` `main` | S | `wappman --version` prints the release version |
+| T32 | 2026-12-23 | 2026-12-23 | P2 | A failing SUCCESS_CHECK_COMMAND runs CRASH_COMMAND before the retries, and again if they all fail | `lib/app.sh` `start_app`, `restart_app`; `lib/commands.sh` `cmd_start` | S | The hook runs once, and only after the retries fail |
 
 ## Pending verification
 
@@ -70,3 +71,4 @@ that would promote it to Open, and the date it was last re-read.
 | T1 | C1: v1.0.6 template has a stray `e` line, so new services cannot start | v1.0.7 (`b212dc5`); published archive passes `tests/smoke.sh` |
 | T2 | C2: Settings leak between services in `all` commands | Each service runs in its own subshell; `tests/regression.sh` T2 |
 | T16 | M3: One failed preflight aborts the rest of `start all` | Closed with T2; `tests/regression.sh` T16 |
+| T3 | C3: Health checker kills itself on a failed restart, so CRASH_COMMAND never runs | The health checker no longer kills itself and cleans up before it exits; `tests/regression.sh` T3 |

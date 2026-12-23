@@ -24,6 +24,7 @@ start_health_checker() {
       
       if [ "$app_status" = "crashed" ]; then
         log "health check: app is in crashed state, health checker stopping"
+        rm -f "$STATE_DIR/health.pid"
         write_state health "STATUS=stopped" "PID="
         exit 0
       fi
@@ -37,12 +38,14 @@ start_health_checker() {
         write_state health "CHECKS_FAIL=$checks_fail" "LAST_CHECK_TIME=$(date +%s)"
         
         # restart_app will handle failure, and may set app to crashed state
-        restart_app "health_check"
+        # Use || true to prevent subshell exit on failure due to set -e
+        restart_app "health_check" || true
         
         # After restart attempt, check if app is now in crashed state
         app_status=$(read_state app STATUS)
         if [ "$app_status" = "crashed" ]; then
           log "health check: app crashed after restart attempt, health checker stopping"
+          rm -f "$STATE_DIR/health.pid"
           write_state health "STATUS=stopped" "PID="
           exit 0
         fi
