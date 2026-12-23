@@ -15,9 +15,6 @@ Effort: S is one function or file, M is several.
 |---|---|---|---|---|---|---|---|
 | T12 | 2026-12-23 | 2026-12-23 | P2 | H8: macOS is claimed but broken; decided Linux-only | `README.md` Overview, Requirements; `lib/config.sh` `preflight_check` | S | README (both languages) says Linux-only with a true minimum bash version |
 | T18 | 2026-12-23 | 2026-12-23 | P2 | M5: A file change within the minimum interval is lost | `lib/app.sh` `restart_app`; `lib/watcher.sh` `start_inotify_watcher` | M | The app ends up restarted after the last change |
-| T19 | 2026-12-23 | 2026-12-23 | P2 | M6: WATCH_FILES entry with no directory part never triggers | `lib/watcher.sh` `build_watch_paths` | S | It triggers, or `start` rejects it |
-| T20 | 2026-12-23 | 2026-12-23 | P2 | M7: `APP_LOG_FILE=""` does not merge logs as documented | `lib/config.sh` `load_config` | S | App output goes to the manager log |
-| T21 | 2026-12-23 | 2026-12-23 | P2 | M8: State values containing `&` are corrupted | `lib/state.sh` `write_state` | S | Values with `&`, `\|` and `\` read back unchanged |
 | T22 | 2026-12-23 | 2026-12-23 | P2 | M9: Configs and logs are world-readable; APP_ARGS is logged | `lib/config.sh` `create_config_template`; `lib/log.sh` `log`; `lib/app.sh` `start_app` | S | New configs and logs are 0600; arguments are not logged |
 | T24 | 2026-12-23 | 2026-12-23 | P2 | M11: Release workflow hides copy errors, has a dead notes fallback, and a movable action tag | `.github/workflows/release.yml` `create-release` | S | Missing file or empty notes fails the job; action pinned to a commit |
 | T25 | 2026-12-23 | 2026-12-23 | P3 | L1: README install steps do not match the archive and folder names | `README.md` Method 3, both languages | S | Steps work as written on the latest release |
@@ -76,3 +73,6 @@ that would promote it to Open, and the date it was last re-read.
 | T27 | L3: `status <name>` shows a crashed app as stopped | `cmd_status` knows `crashed`; `tests/regression.sh` T27 |
 | T17 | M4: `stop` waits for the timeout and leaves a `sleep` behind | The checker waits for its `sleep` in the background and ends it on a signal; `tests/regression.sh` T17 |
 | T23 | M10: Monitors use `$$`, the wrong PID | Both monitors use `$BASHPID`; `tests/regression.sh` T23 |
+| T19 | M6: WATCH_FILES entry with no directory part never triggers | `lib/watcher.sh` `build_watch_paths` adds `./`, as inotifywait reports it; `tests/regression.sh` T19 |
+| T20 | M7: `APP_LOG_FILE=""` does not merge logs as documented | `lib/config.sh` `load_config` keeps an empty value, and `del` copes with it (`lib/commands.sh` `service_paths`, `del_locked`); `tests/regression.sh` T20 |
+| T21 | M8: State values containing `&` are corrupted | `lib/state.sh` `write_state` no longer uses the value as a `sed` replacement; `tests/regression.sh` T21 |

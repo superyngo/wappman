@@ -866,7 +866,7 @@ service_paths() (
   resolve_conf
   load_config >/dev/null 2>&1 </dev/null 9>&- || exit 1
   real_path "$MANAGER_LOG_FILE"
-  real_path "$APP_LOG_FILE"
+  [ -z "$APP_LOG_FILE" ] || real_path "$APP_LOG_FILE"
   real_path "$STATE_DIR"
 )
 
@@ -895,7 +895,7 @@ del_locked() {
 
   # Collect the files to delete
   local files=() kept=() found user
-  for path in "$MANAGER_LOG_FILE" "$APP_LOG_FILE"; do
+  for path in "$MANAGER_LOG_FILE" ${APP_LOG_FILE:+"$APP_LOG_FILE"}; do
     mapfile -t found < <(log_files "$path")
     user="${used_by["$(real_path "$path")"]:-}"
     if [ -z "$user" ]; then

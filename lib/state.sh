@@ -62,11 +62,8 @@ write_state() {
     local key="${pair%%=*}"
     local value="${pair#*=}"
     
-    if grep -q "^${key}=" "$temp_file" 2>/dev/null; then
-      sed "s|^${key}=.*|${key}=${value}|" "$temp_file" > "${temp_file}.2" && mv "${temp_file}.2" "$temp_file"
-    else
-      echo "${key}=${value}" >> "$temp_file"
-    fi
+    { grep -v "^${key}=" "$temp_file" || true; echo "${key}=${value}"; } > "${temp_file}.2"
+    mv "${temp_file}.2" "$temp_file"
   done
   
   # Atomic write

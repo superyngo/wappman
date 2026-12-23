@@ -748,4 +748,49 @@ kill "$checker"
 check "T17: the health checker ends" wait_for 3 not alive "$checker"
 check "T17: an app that it restarted runs on" alive "$(pid_of a)"
 
+new_case T19
+counting_app
+touch "$tmp/watched"
+service a "RESTART_MIN_INTERVAL=0
+WATCH_FILES=watched
+RESTART_FILE=trigger"
+(cd "$tmp" && run start a)
+sleep 1
+echo x >"$tmp/watched"
+started() { [ "$(starts)" = "$1" ] && status_is running; }
+check "T19: a watched file without a folder triggers a restart" wait_for 10 started 2
+sleep 0.5
+echo x >"$tmp/trigger"
+check "T19: so does a restart file without a folder" wait_for 10 started 3
+
+new_case T20
+logs="$XDG_STATE_HOME/wappman/logs"
+printer
+service a 'APP_LOG_FILE=""'
+service b 'APP_LOG_FILE=""'
+run start a
+check "T20: an empty APP_LOG_FILE sends app output to the manager log" prints_to "$logs/wappman_a.log"
+run stop a
+check "T20: there is no app log" is "$(files_in "$logs")" wappman_a.log
+# del must not look for logs with an empty name
+mkdir "$tmp/folder"
+touch "$tmp/folder/.2026-01-01"
+(cd "$tmp/folder" && del a)
+check "T20: del works when another service has no app log either" not test -e "$conf/a.conf"
+(cd "$tmp/folder" && del b)
+check "T20: del works for the only service" not test -e "$conf/b.conf"
+check "T20: del keeps other files in the current folder" test -e "$tmp/folder/.2026-01-01"
+
+new_case T21
+keeps_value() ( # what write_state stored is what read_state returns
+    STATE_DIR="$tmp"
+    . "$(dirname "$wappman")/lib/state.sh"
+    write_state x "KEY=old" "OTHER=1"
+    write_state x "KEY=$1"
+    is "$(read_state x KEY)" "$1" && is "$(read_state x OTHER)" 1
+)
+check "T21: state keeps a value with &" keeps_value 'a&b'
+check "T21: state keeps a value with |" keeps_value 'a|b'
+check "T21: state keeps a value with a backslash" keeps_value 'a\1b\n'
+
 exit "$failed"

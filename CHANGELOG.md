@@ -16,6 +16,8 @@ That one run can take 10 seconds.
 
 - `restart-app` within `RESTART_MIN_INTERVAL` of the last start now says that nothing was restarted and gives exit code 1.
   It used to report success, and ran `RESTART_COMMAND` although the app was not restarted.
+- `APP_LOG_FILE=""` now merges the app's output with the manager log, as documented. It used to go to the default file
+  `app_<name>.log`; that file stays, and `del` no longer deletes it.
 
 #### Fixed
 
@@ -25,6 +27,8 @@ That one run can take 10 seconds.
 - `stop` and `restart-monitor` no longer wait until `STOP_TIMEOUT` for the health checker, and leave no `sleep` process
   behind.
 - The state file and the log show the real PIDs of the monitors.
+- `WATCH_FILES` and `RESTART_FILE` also work with a file name without a folder. It means the folder in which you run wappman.
+- State values with `&`, `|` or `\`, such as the path of a watched file, are stored correctly.
 
 ## [1.2.3] - 2026-12-23
 

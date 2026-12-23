@@ -14,6 +14,12 @@ build_watch_paths() {
   if [ -n "${WATCH_FILES:-}" ]; then
     read -r -a WATCH_FILES_ARRAY <<< "$WATCH_FILES"
     
+    # inotifywait reports a file in the current folder as ./name
+    local i
+    for i in "${!WATCH_FILES_ARRAY[@]}"; do
+      [[ "${WATCH_FILES_ARRAY[i]}" = */* ]] || WATCH_FILES_ARRAY[i]="./${WATCH_FILES_ARRAY[i]}"
+    done
+    
     for f in "${WATCH_FILES_ARRAY[@]}"; do
       if [ -f "$f" ]; then
         local dir
@@ -35,6 +41,7 @@ build_watch_paths() {
   
   # Parse RESTART_FILE
   if [ -n "${RESTART_FILE:-}" ]; then
+    [[ "$RESTART_FILE" = */* ]] || RESTART_FILE="./$RESTART_FILE"
     local restart_dir
     restart_dir="$(dirname "$RESTART_FILE")"
     

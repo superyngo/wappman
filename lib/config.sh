@@ -18,7 +18,7 @@ load_config() {
   
   # Optional fields with defaults (paths include SERVICE_NAME for isolation)
   MANAGER_LOG_FILE="${MANAGER_LOG_FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/wappman/logs/wappman_${SERVICE_NAME}.log}"
-  APP_LOG_FILE="${APP_LOG_FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/wappman/logs/app_${SERVICE_NAME}.log}"
+  APP_LOG_FILE="${APP_LOG_FILE-${XDG_STATE_HOME:-$HOME/.local/state}/wappman/logs/app_${SERVICE_NAME}.log}"
   STATE_DIR="${STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/wappman/${SERVICE_NAME}/state}"
   WATCH_FILES="${WATCH_FILES:-}"
   RESTART_FILE="${RESTART_FILE:-}"
