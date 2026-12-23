@@ -182,13 +182,7 @@ start_service() {
     health_pid=$(live_pid health || true)
     if [ -n "$health_pid" ]; then
       log "stopping health checker (pid=$health_pid) - app in crashed state"
-      kill "$health_pid" 2>/dev/null || true
-      sleep 0.5
-      if kill -0 "$health_pid" 2>/dev/null; then
-        kill -9 "$health_pid" 2>/dev/null || true
-      fi
-      rm -f "$STATE_DIR/health.pid" 2>/dev/null || true
-      write_state health "STATUS=stopped" "PID="
+      stop_monitor health > /dev/null
     fi
     
     # Keep trying in the background, or set crashed state
@@ -303,67 +297,21 @@ stop_components() {
   
   local proc
   for proc in "$@"; do
-    local pid_file="$STATE_DIR/${proc}.pid"
-    
-    if [ ! -f "$pid_file" ]; then
+    if [ "$proc" != "app" ]; then
+      ! stop_monitor "$proc" || STOPPED=$((STOPPED + 1))
       continue
     fi
     
+    [ -f "$STATE_DIR/app.pid" ] || continue
     local pid
-    if [ "$proc" = "app" ]; then
-      pid=$(app_session || true)
-    else
-      pid=$(live_pid "$proc" || true)
-    fi
-    
+    pid=$(app_session || true)
     if [ -z "$pid" ]; then
-      rm -f "$pid_file" 2>/dev/null || true
+      rm -f "$STATE_DIR/app.pid" 2>/dev/null || true
       continue
     fi
     
-    echo "Stopping $proc (pid=$pid)..."
-    
-    if [ "$proc" = "app" ]; then
-      stop_app
-      STOPPED=$((STOPPED + 1))
-      continue
-    fi
-    
-    # For inotify, kill all child processes first
-    if [ "$proc" = "inotify" ]; then
-      # Kill all children of the subshell
-      pkill -P "$pid" 2>/dev/null || true
-      sleep 0.3
-    fi
-    
-    # Then kill the main process
-    kill "$pid" 2>/dev/null || true
-    
-    # Wait for graceful shutdown
-    local waited=0
-    while [ "$waited" -lt "$STOP_TIMEOUT" ] && kill -0 "$pid" 2>/dev/null; do
-      sleep 1
-      waited=$((waited + 1))
-    done
-    
-    # Force kill if still running
-    if kill -0 "$pid" 2>/dev/null; then
-      echo "  Force killing $proc..."
-      if [ "$proc" = "inotify" ]; then
-        # Force kill all children first
-        pkill -9 -P "$pid" 2>/dev/null || true
-      fi
-      kill -9 "$pid" 2>/dev/null || true
-      sleep 0.5
-    fi
-    
-    # Final cleanup for inotify - ensure no orphaned inotifywait
-    if [ "$proc" = "inotify" ]; then
-      pkill -9 -P "$pid" 2>/dev/null || true
-    fi
-    
-    rm -f "$pid_file" 2>/dev/null || true
-    write_state "$proc" "STATUS=stopped" "PID="
+    echo "Stopping app (pid=$pid)..."
+    stop_app
     STOPPED=$((STOPPED + 1))
   done
   return 0
@@ -408,56 +356,7 @@ restart_monitor_locked() {
   # Stop monitors
   local stopped=0
   for proc in health inotify; do
-    local pid_file="$STATE_DIR/${proc}.pid"
-    
-    if [ ! -f "$pid_file" ]; then
-      continue
-    fi
-    
-    local pid
-    pid=$(live_pid "$proc" || true)
-    
-    if [ -z "$pid" ]; then
-      rm -f "$pid_file" 2>/dev/null || true
-      continue
-    fi
-    
-    echo "Stopping $proc (pid=$pid)..."
-    
-    # For inotify, kill all child processes first
-    if [ "$proc" = "inotify" ]; then
-      pkill -P "$pid" 2>/dev/null || true
-      sleep 0.3
-    fi
-    
-    # Then kill the main process
-    kill "$pid" 2>/dev/null || true
-    
-    # Wait for graceful shutdown
-    local waited=0
-    while [ "$waited" -lt "$STOP_TIMEOUT" ] && kill -0 "$pid" 2>/dev/null; do
-      sleep 1
-      waited=$((waited + 1))
-    done
-    
-    # Force kill if still running
-    if kill -0 "$pid" 2>/dev/null; then
-      echo "  Force killing $proc..."
-      if [ "$proc" = "inotify" ]; then
-        pkill -9 -P "$pid" 2>/dev/null || true
-      fi
-      kill -9 "$pid" 2>/dev/null || true
-      sleep 0.5
-    fi
-    
-    # Final cleanup for inotify
-    if [ "$proc" = "inotify" ]; then
-      pkill -9 -P "$pid" 2>/dev/null || true
-    fi
-    
-    rm -f "$pid_file" 2>/dev/null || true
-    write_state "$proc" "STATUS=stopped" "PID="
-    stopped=$((stopped + 1))
+    ! stop_monitor "$proc" || stopped=$((stopped + 1))
   done
   
   if [ "$stopped" -gt 0 ]; then
@@ -790,20 +689,10 @@ cmd_log_rotate() {
 
   # Delete old rotated logs beyond retention period
   for lf in "${log_files[@]}"; do
-    local dir base ext
-    dir=$(dirname "$lf")
-    base=$(basename "$lf")
-
-    if [[ "$base" == *.* ]]; then
-      ext=".${base##*.}"
-      base="${base%.*}"
-    else
-      ext=""
-    fi
-
-    # Find rotated files matching the pattern: base.YYYY-MM-DD[.N].ext
-    for old_file in "${dir}/${base}".????-??-??${ext} "${dir}/${base}".????-??-??.?${ext} "${dir}/${base}".????-??-??.??${ext}; do
-      [ -f "$old_file" ] || continue
+    local old_files
+    mapfile -t old_files < <(log_files "$lf")
+    for old_file in "${old_files[@]}"; do
+      [ "$old_file" != "$lf" ] || continue
 
       # Extract date from filename
       local fname

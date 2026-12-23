@@ -14,7 +14,6 @@ The owner wants no more releases until every open row is done; they then go out 
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| T30 | 2026-12-23 | 2026-12-23 | P3 | L6: Hook running, process stopping and rotated-log patterns are duplicated | `lib/hooks.sh`; `lib/app.sh`; `lib/commands.sh` | M | One hook runner and one stop routine |
 
 ## Pending verification
 
@@ -39,6 +38,7 @@ that would promote it to Open, and the date it was last re-read.
 | Item | Why not now | Trigger | Re-read |
 |---|---|---|---|
 | `stop` can end a monitor between launching the app and saving its PID (`lib/app.sh` `start_app`), leaving a copy it cannot find | The gap is a few instructions; not seen in 20 rounds of `stop` during concurrent restarts | A report, or a failing T6 check | 2026-12-23 |
+| With bash 5.3 (Ubuntu 26.04), ending the file watcher prints about 20 lines of its own code into the manager log (`lib/watcher.sh` `start_inotify_watcher`); older versions print only `Terminated` | Only untidy; v1.2.5 does it too | A report, or the next change to the watcher | 2026-12-23 |
 
 ## Done
 
@@ -78,3 +78,4 @@ that would promote it to Open, and the date it was last re-read.
 | T34 | The app and monitors keep other open files of the caller: a pipe on fd 3 hangs, a `flock` stays held | The app and both monitors close every open file above 2 (`lib/state.sh` `close_files`); `tests/regression.sh` T34 |
 | T35 | Several `restart-app` at the same moment restart the app once, but each runs RESTART_COMMAND | Hook and restart are claimed together, and other callers wait (`lib/app.sh` `claim_restart`, `restart_app`); `tests/regression.sh` T35 |
 | T31 | L7: No `--version` | `WAPPMAN_VERSION` in `wappman`; the release workflow compares it with the tag; `tests/regression.sh` T31 |
+| T30 | L6: Hook running, process stopping and rotated-log patterns are duplicated | One hook runner (`lib/hooks.sh` `run_hook`), one stop routine for the monitors (`lib/app.sh` `stop_monitor`), one list of rotated logs (`lib/commands.sh` `log_files`); all regression tests pass before and after |

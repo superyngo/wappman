@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The release workflow stops if a file or the notes of the version are missing, or if the tag is not the version that
   `--version` prints. The actions it uses are pinned to commits.
+- Internal: the hooks share one runner and the monitors one stop routine. Nothing changes for users.
 
 #### Security
 

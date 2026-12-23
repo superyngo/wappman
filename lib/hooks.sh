@@ -1,8 +1,9 @@
 #!/bin/bash
 # lib/hooks.sh - Post-start verification and crash command execution
 #
-# Provides: export_event_info(), clear_event_info(), execute_restart_command(),
-#           execute_post_start_command(), execute_crash_command()
+# Provides: export_event_info(), clear_event_info(), run_hook(),
+#           execute_restart_command(), execute_post_start_command(),
+#           execute_crash_command()
 # Depends on: log(), MANAGER_LOG_FILE, SUCCESS_CHECK_COMMAND, SUCCESS_CHECK_DELAY,
 #             SUCCESS_CHECK_TIMEOUT,
 #             CRASH_COMMAND, RESTART_COMMAND, STOP_TIMEOUT, APP_EXEC, STATE_DIR,
@@ -30,6 +31,54 @@ clear_event_info() {
   unset WAPPMAN_SERVICE_NAME WAPPMAN_APP_EXEC WAPPMAN_STATE_DIR WAPPMAN_MANAGER_LOG
 }
 
+# Run a hook command and put its output in the log. Returns the exit code of the command.
+# The arguments after the command go to timeout
+run_hook() {
+  local prefix="$1" hook_command="$2"
+  shift 2
+  
+  local cmd_start
+  cmd_start=$(date '+%F %T')
+  local cmd_output
+  local cmd_exit_code=0
+  
+  # 使用臨時檔案捕獲 stdout 和 stderr
+  local temp_output
+  temp_output=$(mktemp)
+  
+  timeout "$@" bash -c "$hook_command" > "$temp_output" 2>&1 9>&- || cmd_exit_code=$?
+  
+  cmd_output=$(cat "$temp_output")
+  rm -f "$temp_output"
+  
+  # 格式化輸出到日誌
+  log "$prefix: command executed at $cmd_start"
+  log "$prefix: exit code: $cmd_exit_code"
+  
+  # 記錄命令輸出（限制最多 50 行）
+  if [ -n "$cmd_output" ]; then
+    local line_count
+    line_count=$(echo "$cmd_output" | wc -l)
+    
+    if [ "$line_count" -gt 50 ]; then
+      log "$prefix: command output (first 50 lines of $line_count):"
+      echo "$cmd_output" | head -n 50 | while IFS= read -r line; do
+        log "  | $line"
+      done
+      log "  | ... ($(( line_count - 50 )) lines truncated)"
+    else
+      log "$prefix: command output:"
+      echo "$cmd_output" | while IFS= read -r line; do
+        log "  | $line"
+      done
+    fi
+  else
+    log "$prefix: command output: (empty)"
+  fi
+  
+  return "$cmd_exit_code"
+}
+
 execute_restart_command() {
   local trigger_reason="${1:-manual}"
   
@@ -43,50 +92,9 @@ execute_restart_command() {
   # 設定事件環境變數
   export_event_info "restart" "$trigger_reason"
   
-  # 執行命令並捕獲輸出
-  local cmd_start
-  cmd_start=$(date '+%F %T')
-  local cmd_output
-  local cmd_exit_code
-  
-  # 使用臨時檔案捕獲 stdout 和 stderr
-  local temp_output
-  temp_output=$(mktemp)
-  
-  # 使用 timeout 執行命令（使用 STOP_TIMEOUT 作為超時時間）
-  if timeout "${STOP_TIMEOUT}s" bash -c "$RESTART_COMMAND" > "$temp_output" 2>&1; then
-    cmd_exit_code=0
-  else
-    cmd_exit_code=$?
-  fi
-  
-  cmd_output=$(cat "$temp_output")
-  rm -f "$temp_output"
-  
-  # 格式化輸出到日誌
-  log "restart-hook: command executed at $cmd_start"
-  log "restart-hook: exit code: $cmd_exit_code"
-  
-  # 記錄命令輸出（限制最多 50 行）
-  if [ -n "$cmd_output" ]; then
-    local line_count
-    line_count=$(echo "$cmd_output" | wc -l)
-    
-    if [ "$line_count" -gt 50 ]; then
-      log "restart-hook: command output (first 50 lines of $line_count):"
-      echo "$cmd_output" | head -n 50 | while IFS= read -r line; do
-        log "  | $line"
-      done
-      log "  | ... ($(( line_count - 50 )) lines truncated)"
-    else
-      log "restart-hook: command output:"
-      echo "$cmd_output" | while IFS= read -r line; do
-        log "  | $line"
-      done
-    fi
-  else
-    log "restart-hook: command output: (empty)"
-  fi
+  # 使用 STOP_TIMEOUT 作為超時時間
+  local cmd_exit_code=0
+  run_hook "restart-hook" "$RESTART_COMMAND" "${STOP_TIMEOUT}s" || cmd_exit_code=$?
   
   # 檢查命令結果
   if [ "$cmd_exit_code" -eq 124 ]; then
@@ -124,46 +132,9 @@ execute_post_start_command() {
   # 設定事件環境變數
   export_event_info "success_check" "$trigger_reason"
   
-  # 執行命令並捕獲輸出
-  local cmd_start
-  cmd_start=$(date '+%F %T')
-  local cmd_output
+  # 忽略 TERM 的命令在 5 秒後強制終止
   local cmd_exit_code=0
-  
-  # 使用臨時檔案捕獲 stdout 和 stderr
-  local temp_output
-  temp_output=$(mktemp)
-  
-  # 使用 timeout 執行命令；忽略 TERM 的命令在 5 秒後強制終止
-  timeout -k 5 "${SUCCESS_CHECK_TIMEOUT}s" bash -c "$SUCCESS_CHECK_COMMAND" > "$temp_output" 2>&1 9>&- || cmd_exit_code=$?
-  
-  cmd_output=$(cat "$temp_output")
-  rm -f "$temp_output"
-  
-  # 格式化輸出到日誌
-  log "post-start: command executed at $cmd_start"
-  log "post-start: exit code: $cmd_exit_code"
-  
-  # 記錄命令輸出（限制最多 50 行）
-  if [ -n "$cmd_output" ]; then
-    local line_count
-    line_count=$(echo "$cmd_output" | wc -l)
-    
-    if [ "$line_count" -gt 50 ]; then
-      log "post-start: command output (first 50 lines of $line_count):"
-      echo "$cmd_output" | head -n 50 | while IFS= read -r line; do
-        log "  | $line"
-      done
-      log "  | ... ($(( line_count - 50 )) lines truncated)"
-    else
-      log "post-start: command output:"
-      echo "$cmd_output" | while IFS= read -r line; do
-        log "  | $line"
-      done
-    fi
-  else
-    log "post-start: command output: (empty)"
-  fi
+  run_hook "post-start" "$SUCCESS_CHECK_COMMAND" -k 5 "${SUCCESS_CHECK_TIMEOUT}s" || cmd_exit_code=$?
   
   # 清理環境變數
   clear_event_info
@@ -199,50 +170,9 @@ execute_crash_command() {
   export WAPPMAN_CRASH_REASON="$reason"
   export WAPPMAN_CRASH_COUNT="$crash_count"
   
-  # 執行命令並捕獲輸出，使用 timeout 防止卡住
-  local cmd_start
-  cmd_start=$(date '+%F %T')
-  local cmd_output
-  local cmd_exit_code
-  
-  # 使用臨時檔案捕獲 stdout 和 stderr
-  local temp_output
-  temp_output=$(mktemp)
-  
-  # 使用 timeout 執行命令（使用 STOP_TIMEOUT 作為超時時間）
-  if timeout "${STOP_TIMEOUT}s" bash -c "$CRASH_COMMAND" > "$temp_output" 2>&1; then
-    cmd_exit_code=0
-  else
-    cmd_exit_code=$?
-  fi
-  
-  cmd_output=$(cat "$temp_output")
-  rm -f "$temp_output"
-  
-  # 格式化輸出到日誌
-  log "crash-handler: command executed at $cmd_start"
-  log "crash-handler: exit code: $cmd_exit_code"
-  
-  # 記錄命令輸出（限制最多 50 行）
-  if [ -n "$cmd_output" ]; then
-    local line_count
-    line_count=$(echo "$cmd_output" | wc -l)
-    
-    if [ "$line_count" -gt 50 ]; then
-      log "crash-handler: command output (first 50 lines of $line_count):"
-      echo "$cmd_output" | head -n 50 | while IFS= read -r line; do
-        log "  | $line"
-      done
-      log "  | ... ($(( line_count - 50 )) lines truncated)"
-    else
-      log "crash-handler: command output:"
-      echo "$cmd_output" | while IFS= read -r line; do
-        log "  | $line"
-      done
-    fi
-  else
-    log "crash-handler: command output: (empty)"
-  fi
+  # 使用 STOP_TIMEOUT 作為超時時間，防止卡住
+  local cmd_exit_code=0
+  run_hook "crash-handler" "$CRASH_COMMAND" "${STOP_TIMEOUT}s" || cmd_exit_code=$?
   
   # 檢查命令結果
   if [ "$cmd_exit_code" -eq 124 ]; then

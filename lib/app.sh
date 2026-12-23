@@ -2,7 +2,7 @@
 # lib/app.sh - Application lifecycle management
 #
 # Provides: get_args_array(), keeps_retrying(), crash_limit_reached(),
-#           launch_app(), start_app(), app_session(), stop_app(),
+#           launch_app(), start_app(), app_session(), stop_app(), stop_monitor(),
 #           started_recently(), restart_app(),
 #           handle_failed_app_start(), ensure_monitors_running(),
 #           ensure_inotify_running()
@@ -275,6 +275,60 @@ stop_app() {
   return 0
 }
 
+# Stop the health checker or the file watcher. Returns 1 if it was not running
+stop_monitor() {
+  local proc="$1"
+  local pid_file="$STATE_DIR/${proc}.pid"
+  
+  if [ ! -f "$pid_file" ]; then
+    return 1
+  fi
+  
+  local pid
+  pid=$(live_pid "$proc" || true)
+  
+  if [ -z "$pid" ]; then
+    rm -f "$pid_file" 2>/dev/null || true
+    return 1
+  fi
+  
+  echo "Stopping $proc (pid=$pid)..."
+  
+  # For inotify, kill all child processes first
+  if [ "$proc" = "inotify" ]; then
+    pkill -P "$pid" 2>/dev/null || true
+    sleep 0.3
+  fi
+  
+  # Then kill the main process
+  kill "$pid" 2>/dev/null || true
+  
+  # Wait for graceful shutdown
+  local waited=0
+  while [ "$waited" -lt "$STOP_TIMEOUT" ] && kill -0 "$pid" 2>/dev/null; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  
+  # Force kill if still running
+  if kill -0 "$pid" 2>/dev/null; then
+    echo "  Force killing $proc..."
+    if [ "$proc" = "inotify" ]; then
+      pkill -9 -P "$pid" 2>/dev/null || true
+    fi
+    kill -9 "$pid" 2>/dev/null || true
+    sleep 0.5
+  fi
+  
+  # Final cleanup for inotify - ensure no orphaned inotifywait
+  if [ "$proc" = "inotify" ]; then
+    pkill -9 -P "$pid" 2>/dev/null || true
+  fi
+  
+  rm -f "$pid_file" 2>/dev/null || true
+  write_state "$proc" "STATUS=stopped" "PID="
+}
+
 # True if the app was started less than RESTART_MIN_INTERVAL seconds ago
 started_recently() {
   local last_start
@@ -432,14 +486,11 @@ restart_app_locked() {
     if [ -n "$health_pid" ]; then
       if [ "$health_pid" != "$BASHPID" ]; then
         log "stopping health checker (pid=$health_pid) due to app failure"
-        kill "$health_pid" 2>/dev/null || true
-        sleep 0.5
-        if kill -0 "$health_pid" 2>/dev/null; then
-          kill -9 "$health_pid" 2>/dev/null || true
-        fi
+        stop_monitor health > /dev/null
+      else
+        rm -f "$STATE_DIR/health.pid" 2>/dev/null || true
+        write_state health "STATUS=stopped" "PID="
       fi
-      rm -f "$STATE_DIR/health.pid" 2>/dev/null || true
-      write_state health "STATUS=stopped" "PID="
     fi
     
     # Ensure inotify is running (if configured)
