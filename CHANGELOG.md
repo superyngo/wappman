@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-23
+
+**After upgrading, run `wappman restart <name>` for each running service.** Health checkers and file watchers started by
+an older version do not use the new lock, and can still start a second copy of the app during `restart-app`.
+
+### Added
+
+- `CRASH_RESET_AFTER` (default 60): seconds an app must stay up before its restart count goes back to 0.
+- `SUCCESS_CHECK_TIMEOUT` (default 30): time limit for SUCCESS_CHECK_COMMAND. Raise it if your check takes longer.
+- `status` shows `restarting` while wappman keeps trying to bring an app back.
+
+### Changed
+
+- `CRASH_RESTART_MAX=0`, the default, now really retries without limit, at every health check. A service whose first start
+  fails is also retried in the background; `start` still reports the failure. `stop` ends the retries.
+  With 0, CRASH_COMMAND runs once per outage.
+- SUCCESS_CHECK_COMMAND runs in its own shell. **Variables and functions from the config file that it uses must be
+  exported** (`export NAME`, `export -f name`).
+- `flock` from util-linux is required. Most distributions have it; the BusyBox version is not enough.
+
+### Fixed
+
+- Commands, health checks and file changes that happen at the same time no longer start extra copies of an app that
+  `stop` cannot find.
+- `CRASH_RESTART_MAX` with a number now also stops an app that crashes some time after each start.
+- `exit` in SUCCESS_CHECK_COMMAND no longer ends wappman, and a hanging check no longer blocks it.
+- CRASH_COMMAND no longer runs twice when the success check fails.
+
 ### 2026-12-23
 
 - test: wait for the `restarting` state, which `status` misses for a moment during each attempt
