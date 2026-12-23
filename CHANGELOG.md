@@ -7,19 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### 2026-12-23
+## [1.2.0] - 2026-12-23
 
 **After upgrading, run `wappman restart <name>` for each running service whose APP_EXEC is a script.** That first restart
 can still leave a child of the old app running, so check once with `ps`.
 
-#### Changed
+### Changed
 
 - `stop`, `restart` and `restart-app` end every process the app started, also helpers that a script leaves running on
   purpose. Only a process that creates its own session (`setsid`, a daemon) stays.
 - Apps run in a session of their own, without a terminal: they cannot ask for input through `/dev/tty`.
 - `setsid` from util-linux and `ps` and `pkill` from procps are required. Minimal container images may lack procps.
 
-#### Fixed
+### Fixed
 
 - `stop` and restarts no longer leave the real program running when APP_EXEC is a wrapper script. This includes a wrapper
   that has died or that exits at once, after which each restart added another copy.
