@@ -7,19 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### 2026-12-23
+## [1.2.4] - 2026-12-23
 
 **After upgrading, run `wappman restart-monitor <name>` for each running service with a health check or file watching.**
 That one run can take 10 seconds.
 
-#### Changed
+### Changed
 
 - `restart-app` within `RESTART_MIN_INTERVAL` of the last start now says that nothing was restarted and gives exit code 1.
   It used to report success, and ran `RESTART_COMMAND` although the app was not restarted.
 - `APP_LOG_FILE=""` now merges the app's output with the manager log, as documented. It used to go to the default file
   `app_<name>.log`; that file stays, and `del` no longer deletes it.
 
-#### Fixed
+### Fixed
 
 - `restart-app all` no longer reports success after a failed restart, and `restart-app <name>` now prints why it ends with
   an error.
@@ -314,7 +314,8 @@ an older version do not use the new lock, and can still start a second copy of t
 - English and Traditional Chinese documentation
 - MIT License
 
-[Unreleased]: https://github.com/superyngo/wappman/compare/v1.2.3...HEAD
+[Unreleased]: https://github.com/superyngo/wappman/compare/v1.2.4...HEAD
+[1.2.4]: https://github.com/superyngo/wappman/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/superyngo/wappman/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/superyngo/wappman/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/superyngo/wappman/compare/v1.2.0...v1.2.1
