@@ -200,6 +200,12 @@ All hook commands (`SUCCESS_CHECK_COMMAND`, `CRASH_COMMAND`, `RESTART_COMMAND`) 
 `log-rotate` copies each log and then empties it, so apps keep running. It needs free space for the copy, and lines written
 in the instant between the two steps can be lost.
 
+#### File Permissions
+
+New config and log files can be read only by you (mode 600). Existing files keep their mode. wappman does not log `APP_ARGS`,
+but every user on the machine can see the arguments of a running app with `ps`: keep passwords in a file that only the app
+can read. What the app or a hook prints does go to the logs.
+
 ### Example Configuration
 
 ```bash
@@ -453,6 +459,10 @@ Hook 命令在獨立的 shell 中執行：設定檔中自訂的變數或函式�
 - `LOG_RETAIN_DAYS` - 日誌保留天數（默認：7）
 
 `log-rotate` 會先複製日誌再清空原檔，應用程序不需重啟。磁碟需有足夠空間存放副本，且兩個步驟之間那一瞬間寫入的內容可能遺失。
+
+#### 檔案權限
+
+新建的配置和日誌檔案只有你自己能讀取（權限 600），現有檔案的權限不變。wappman 不會把 `APP_ARGS` 寫進日誌，但同一台機器的所有使用者都能用 `ps` 看到執行中應用程序的參數，因此密碼請放在只有應用程序能讀取的檔案。應用程序和 hook 輸出的內容仍會寫進日誌。
 
 ### 配置示例
 

@@ -852,4 +852,31 @@ reader "RESTART_MIN_INTERVAL=2" "(sleep 1; echo own >'$tmp/watched') &"
 sleep 10
 check "T18: an app that writes its own watched file is not restarted forever" has_read "v1 own"
 
+mode() { stat -c %a "$1"; }
+logs() { echo "$XDG_STATE_HOME/wappman/logs"; }
+
+new_case T22
+umask 022
+EDITOR=true run config a
+check "T22: only the owner can read a new config" is "$(mode "$conf/a.conf")" 600
+printf '#!/bin/sh\necho x >"%s/by-app"\nexec sleep 300\n' "$tmp" >"$tmp/app"
+service a "APP_ARGS='--token SECRET1'
+SUCCESS_CHECK_COMMAND='echo x >$tmp/by-hook; : SECRET2'
+RESTART_MIN_INTERVAL=0"
+mkdir -p "$(state a)"
+touch "$(state a)/lock"
+run start a
+check "T22: only the owner can read new logs" is "$(mode "$(logs)/wappman_a.log") $(mode "$(logs)/app_a.log")" "600 600"
+check "T22: only the owner can open the lock, also one from an older version" is "$(mode "$(state a)/lock")" 600
+check "T22: files that the app and hooks create keep their normal mode" is "$(mode "$tmp/by-app") $(mode "$tmp/by-hook")" "644 644"
+check "T22: the start is in the log" grep -q 'start app: ' "$(logs)/wappman_a.log"
+check "T22: arguments and the check command are not" not grep -q SECRET "$(logs)/wappman_a.log"
+chmod 640 "$(logs)/wappman_a.log"
+run log-rotate a
+run restart-app a
+check "T22: a log keeps a mode that was set by hand" is "$(mode "$(logs)/wappman_a.log")" 640
+rm -r "$(logs)"
+run restart-app a
+check "T22: logs that were deleted come back as private" is "$(mode "$(logs)/wappman_a.log") $(mode "$(logs)/app_a.log")" "600 600"
+
 exit "$failed"

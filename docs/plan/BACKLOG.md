@@ -10,10 +10,10 @@ last checked against the tree — not when it was opened.
 T1–T31 come from the [2026-12-23 code audit](../audit/2026-12-23-code-audit.md), whose finding ID opens each row.
 T32 was found while fixing T3, T33 and T34 while fixing T10, T35 while fixing T15, T36 while fixing T18.
 Effort: S is one function or file, M is several.
+The owner wants no more releases until every open row is done; they then go out together as one version.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| T22 | 2026-12-23 | 2026-12-23 | P2 | M9: Configs and logs are world-readable; APP_ARGS is logged | `lib/config.sh` `create_config_template`; `lib/log.sh` `log`; `lib/app.sh` `start_app` | S | New configs and logs are 0600; arguments are not logged |
 | T24 | 2026-12-23 | 2026-12-23 | P2 | M11: Release workflow hides copy errors, has a dead notes fallback, and a movable action tag | `.github/workflows/release.yml` `create-release` | S | Missing file or empty notes fails the job; action pinned to a commit |
 | T30 | 2026-12-23 | 2026-12-23 | P3 | L6: Hook running, process stopping and rotated-log patterns are duplicated | `lib/hooks.sh`; `lib/app.sh`; `lib/commands.sh` | M | One hook runner and one stop routine |
 | T31 | 2026-12-23 | 2026-12-23 | P3 | L7: No `--version` | `wappman` `main` | S | `wappman --version` prints the release version |
@@ -77,3 +77,4 @@ that would promote it to Open, and the date it was last re-read.
 | T26 | L2: README lists a `starting` state and automatic log rotation that do not exist | `README.md` Features and Service States |
 | T29 | L5: Dead functions, unused variables, a duplicated line | Removed from `lib/app.sh`, `lib/hooks.sh`, `lib/config.sh` and `lib/commands.sh` |
 | T18 | M5: A file change within the minimum interval is lost | `lib/watcher.sh` `start_inotify_watcher` keeps the restart until the interval has passed; `tests/regression.sh` T18 |
+| T22 | M9: Configs and logs are world-readable; APP_ARGS is logged | New files are created with mode 600 (`lib/log.sh` `private_file`), the lock is always 600 (`lib/state.sh` `init_state_dir`), and the log has only the number of arguments; `tests/regression.sh` T22 |

@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-12-23
 
+#### Security
+
+- New config and log files can be read only by their owner (mode 600). They used to get the default mode, usually 644, so
+  other users could read them if the folder was open to them. Existing files keep their mode; to close them, run
+  `chmod 600 ~/.config/wappman/*.conf ~/.local/state/wappman/logs/*` (adjust it if you changed the paths).
+- The manager log no longer contains `APP_ARGS` and `SUCCESS_CHECK_COMMAND`; `status <name>` still shows them. Old logs keep
+  what was written: delete them if they contain a password.
+- Another user can no longer hold a service's lock file, which made commands such as `restart-app` hang. This also fixes the
+  mode of existing lock files.
+
 #### Known issues
 
 - `restart-monitor` while a restart waits for `RESTART_MIN_INTERVAL` forgets that restart. Save the watched file again (T36).
