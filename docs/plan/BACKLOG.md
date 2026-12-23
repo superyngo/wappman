@@ -13,10 +13,10 @@ Effort: S is one function or file, M is several.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| T7 | 2026-12-23 | 2026-12-23 | P1 | H3: `stop` leaves child processes running | `lib/app.sh` `start_app`, `stop_app`; `lib/commands.sh` `cmd_stop` | M | No child of a wrapper script survives `stop` |
+| T7 | 2026-12-23 | 2026-12-23 | P1 | H3: `stop` leaves child processes running | `lib/app.sh` `start_app`, `stop_app`; `lib/commands.sh` `stop_components` | M | No child of a wrapper script survives `stop` |
 | T8 | 2026-12-23 | 2026-12-23 | P1 | H4: `log-rotate` disconnects a running app from its log | `lib/commands.sh` `cmd_log_rotate` | S | App output reaches the current log after rotation |
 | T10 | 2026-12-23 | 2026-12-23 | P1 | H6: `start` hangs a caller that reads its output | `lib/health.sh` `start_health_checker`; `lib/watcher.sh` `start_inotify_watcher` | S | `wappman start x \| cat` returns |
-| T11 | 2026-12-23 | 2026-12-23 | P1 | H7: `del` can remove shared folders (service named `logs`, custom STATE_DIR) | `lib/commands.sh` `cmd_del` | S | `del` removes only the files of that service |
+| T11 | 2026-12-23 | 2026-12-23 | P1 | H7: `del` can remove shared folders (service named `logs`, custom STATE_DIR) | `lib/commands.sh` `del_locked` | S | `del` removes only the files of that service |
 | T12 | 2026-12-23 | 2026-12-23 | P2 | H8: macOS is claimed but broken; decided Linux-only | `README.md` Overview, Requirements; `lib/config.sh` `preflight_check` | S | README (both languages) says Linux-only with a true minimum bash version |
 | T14 | 2026-12-23 | 2026-12-23 | P2 | M1: `restart-app all` reports success after a failed restart | `lib/commands.sh` `cmd_restart_app` | S | Failure is printed and exit code is non-zero |
 | T15 | 2026-12-23 | 2026-12-23 | P2 | M2: `restart-app` inside the minimum interval does nothing, reports success, and runs the hook | `lib/app.sh` `restart_app` | S | A skipped restart says so and does not run RESTART_COMMAND |
@@ -31,7 +31,7 @@ Effort: S is one function or file, M is several.
 | T25 | 2026-12-23 | 2026-12-23 | P3 | L1: README install steps do not match the archive and folder names | `README.md` Method 3, both languages | S | Steps work as written on the latest release |
 | T26 | 2026-12-23 | 2026-12-23 | P3 | L2: README lists a `starting` state and automatic log rotation that do not exist | `README.md` Service States, Features | S | README matches behaviour |
 | T27 | 2026-12-23 | 2026-12-23 | P3 | L3: `status <name>` shows a crashed app as stopped | `lib/commands.sh` `cmd_status` | S | It shows `crashed` |
-| T28 | 2026-12-23 | 2026-12-23 | P3 | L4: `del` suggests a `-y` flag that does not exist | `lib/commands.sh` `cmd_del` | S | Flag exists or the message is gone |
+| T28 | 2026-12-23 | 2026-12-23 | P3 | L4: `del` suggests a `-y` flag that does not exist | `lib/commands.sh` `del_locked` | S | Flag exists or the message is gone |
 | T29 | 2026-12-23 | 2026-12-23 | P3 | L5: Dead functions, unused variables, a duplicated line | `lib/app.sh` `shutdown_on_crash`, `shutdown_all`; `lib/hooks.sh` `execute_post_start_command` | S | Removed |
 | T30 | 2026-12-23 | 2026-12-23 | P3 | L6: Hook running, process stopping and rotated-log patterns are duplicated | `lib/hooks.sh`; `lib/app.sh`; `lib/commands.sh` | M | One hook runner and one stop routine |
 | T31 | 2026-12-23 | 2026-12-23 | P3 | L7: No `--version` | `wappman` `main` | S | `wappman --version` prints the release version |
@@ -57,6 +57,7 @@ that would promote it to Open, and the date it was last re-read.
 
 | Item | Why not now | Trigger | Re-read |
 |---|---|---|---|
+| `stop` can end a monitor between launching the app and saving its PID (`lib/app.sh` `start_app`), leaving a copy it cannot find | The gap is a few instructions; not seen in 20 rounds of `stop` during concurrent restarts | A report, or a failing T6 check | 2026-12-23 |
 
 ## Done
 

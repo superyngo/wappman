@@ -257,8 +257,9 @@ kill "$(pid_of a)"
 sleep 8
 check "T5: 0 keeps retrying" test "$(starts)" -ge 5
 check "T5: the crash hook runs once per outage" is "$(hooks)" 1
-run status all
-check "T5: status all shows restarting" grep -Eq '^a .*restarting' "$tmp/out"
+shows_restarting() { run status all; grep -Eq '^a .*restarting' "$tmp/out"; }
+# It says stopped for a moment during each attempt
+check "T5: status all shows restarting" wait_for 5 shows_restarting
 rm "$tmp/bad"
 check "T5: 0 recovers when the app can start again" wait_for 5 runs a
 touch "$tmp/bad"

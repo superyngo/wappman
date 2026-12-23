@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-12-23
 
+- test: wait for the `restarting` state, which `status` misses for a moment during each attempt
 - fix: SUCCESS_CHECK_COMMAND runs in its own shell with a time limit, the new `SUCCESS_CHECK_TIMEOUT` (default 30 s), so
   `exit` or a hanging check counts as a failed check. Config variables it uses must now be exported (BACKLOG T9)
 - fix: `CRASH_RESTART_MAX` works as documented. 0 keeps retrying at every health check, also after a failed `start`, and
