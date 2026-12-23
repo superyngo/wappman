@@ -150,12 +150,8 @@ execute_for_all() {
     echo "═══ $svc ═══"
     SERVICE_NAME="$svc"
     resolve_conf
-    if load_config; then
-      "$cmd_func" || { echo "WARNING: $cmd_func failed for $svc"; failed=$((failed + 1)); }
-    else
-      echo "WARNING: Failed to load config for $svc"
-      failed=$((failed + 1))
-    fi
+    # The subshell keeps one service's settings, or its exit, from reaching the next
+    ( load_config && "$cmd_func" ) || { echo "WARNING: $cmd_func failed for $svc"; failed=$((failed + 1)); }
   done
 
   if [ "$failed" -gt 0 ]; then

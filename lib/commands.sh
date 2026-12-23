@@ -63,11 +63,12 @@ cmd_status_all() {
     SERVICE_NAME="$svc"
     resolve_conf
 
-    local app_indicator="⚫ n/a"
-    local health_indicator="⚫ n/a"
-    local inotify_indicator="⚫ n/a"
+    # The subshell keeps one service's settings, or a broken config, from reaching the next
+    (
+      load_config >/dev/null 2>&1 || exit 1
 
-    if [ -f "$CONF" ] && load_config 2>/dev/null; then
+      local app_indicator health_indicator inotify_indicator
+
       # App status
       local app_pid
       app_pid=$(cat "$STATE_DIR/app.pid" 2>/dev/null || true)
@@ -113,9 +114,9 @@ cmd_status_all() {
           inotify_indicator="🔴 stopped"
         fi
       fi
-    fi
 
-    printf "%-20s  %-12s  %-12s  %-12s\n" "$svc" "$app_indicator" "$health_indicator" "$inotify_indicator"
+      printf "%-20s  %-12s  %-12s  %-12s\n" "$svc" "$app_indicator" "$health_indicator" "$inotify_indicator"
+    ) || printf "%-20s  %-12s  %-12s  %-12s\n" "$svc" "⚫ n/a" "⚫ n/a" "⚫ n/a"
   done
 }
 

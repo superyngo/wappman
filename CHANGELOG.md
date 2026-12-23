@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-12-23
 
+- fix: `all` commands run each service in its own subshell, so settings no longer leak from one service to the next
+  and one broken config or failed preflight no longer stops the rest (BACKLOG T2, T16); adds `tests/regression.sh`
 - docs: close BACKLOG T1, verified on the published v1.0.7 archive
 
 ## [1.0.7] - 2026-12-23
