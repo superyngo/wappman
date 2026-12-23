@@ -3,7 +3,7 @@
 #
 # Provides: start_health_checker()
 # Depends on: log(), read_state(), write_state(), restart_app(),
-#             with_lock(), live_pid(), save_pid(),
+#             with_lock(), close_files(), live_pid(), save_pid(),
 #             STATE_DIR, HEALTH_CHECK_INTERVAL, CRASH_RESET_AFTER (globals)
 
 # One look at the app, under the lock. Returns 0 if it runs, 1 if it is down, 2 if it was given up
@@ -33,6 +33,7 @@ start_health_checker() {
   # No output to the caller: whoever reads it would wait until the monitor ends
   set -m
   (
+    close_files
     # Only the sleep: an app that this checker restarted is its child too
     local nap=""
     trap '[ -z "$nap" ] || kill "$nap" 2>/dev/null; log "health checker stopping"; exit 0' SIGTERM SIGINT
@@ -78,7 +79,7 @@ start_health_checker() {
         write_state health "CHECKS_OK=$checks_ok" "LAST_CHECK_TIME=$(date +%s)"
       fi
     done
-  ) </dev/null >>"$MANAGER_LOG_FILE" 2>&1 9>&- &
+  ) </dev/null >>"$MANAGER_LOG_FILE" 2>&1 &
   set +m
   
   local health_pid=$!

@@ -9,7 +9,7 @@
 # Depends on: log(), read_state(), write_state(), init_state_dir(),
 #             execute_post_start_command(), execute_crash_command(),
 #             start_health_checker(), start_inotify_watcher(), build_watch_paths(),
-#             with_lock(), live_pid(), save_pid(),
+#             with_lock(), close_files(), live_pid(), save_pid(),
 #             APP_EXEC, APP_ARGS, APP_LOG_FILE, MANAGER_LOG_FILE,
 #             STATE_DIR, STOP_TIMEOUT, RESTART_DELAY, RESTART_MIN_INTERVAL,
 #             CRASH_RESTART_MAX, HEALTH_CHECK_INTERVAL (globals)
@@ -38,7 +38,10 @@ crash_limit_reached() {
 launch_app() {
   local output_log="$1"
   shift
-  WAPPMAN_APP_STATE_DIR="$STATE_DIR" setsid "$BASH" -c 'exec "$0" "$@"' "$APP_EXEC" "$@" >> "$output_log" 2>&1 9>&- &
+  (
+    close_files
+    WAPPMAN_APP_STATE_DIR="$STATE_DIR" exec setsid "$BASH" -c 'exec "$0" "$@"' "$APP_EXEC" "$@"
+  ) >> "$output_log" 2>&1 &
 }
 
 # Unified failure restart handler (completely independent of health check)

@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Fixed
 
+- The app and the monitors no longer keep files open that belong to the program that called wappman. A lock (`flock`) that
+  this program held stayed taken, and a pipe other than its output never ended. An app that was given an open file on
+  purpose no longer gets it; it lost it anyway when wappman restarted it.
 - `restart-monitor` no longer forgets a restart that waits for `RESTART_MIN_INTERVAL` after a file change. The app used to
   keep the old file content until the next change.
 

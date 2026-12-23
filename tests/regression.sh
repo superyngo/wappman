@@ -901,4 +901,17 @@ run restart-monitor a
 sleep 8
 check "T36: stop also ends a restart that restart-monitor would take over" has_read "v1 v2 v3"
 
+new_case T34
+service a "WATCH_FILES=$tmp/app"
+sed -i 's/^HEALTH_CHECK_INTERVAL=0/HEALTH_CHECK_INTERVAL=60/' "$conf/a.conf"
+printf '#!/bin/sh\nls /proc/$$/fd >"%s/fds"\nexec sleep 300\n' "$tmp" >"$tmp/app"
+holding() { ( flock 7; exec 12<"$tmp/app"; run "$@" ) 7>"$tmp/caller-lock"; } # a caller with a lock and another open file
+holding start a
+check "T34: a lock held by the caller of start is free afterwards" flock -n "$tmp/caller-lock" true
+check "T34: the app gets no other open files" not grep -Eqx '7|9|12' "$tmp/fds"
+holding restart-monitor a
+check "T34: also after restart-monitor" flock -n "$tmp/caller-lock" true
+run status a
+check "T34: app and monitors run" is "$(grep -c 'running ' "$tmp/out")" 3
+
 exit "$failed"

@@ -2,7 +2,7 @@
 # lib/watcher.sh - File watcher (inotify) background process
 #
 # Provides: build_watch_paths(), watched_content(), start_inotify_watcher()
-# Depends on: log(), read_state(), write_state(), restart_app(), started_recently(),
+# Depends on: log(), read_state(), write_state(), restart_app(), started_recently(), close_files(),
 #             WATCH_FILES, RESTART_FILE, STATE_DIR, RESTART_MIN_INTERVAL (globals)
 
 build_watch_paths() {
@@ -76,6 +76,7 @@ start_inotify_watcher() {
   # No output to the caller: whoever reads it would wait until the monitor ends
   set -m
   (
+    close_files
     # Ensure this subshell and all children terminate together
     trap 'pkill -P $BASHPID; log "inotify watcher stopping"; exit 0' SIGTERM SIGINT
     
@@ -168,7 +169,7 @@ start_inotify_watcher() {
       due=""
       write_state inotify "RESTART_DUE="
     done
-  ) </dev/null >>"$MANAGER_LOG_FILE" 2>&1 9>&- &
+  ) </dev/null >>"$MANAGER_LOG_FILE" 2>&1 &
   set +m
   
   local inotify_pid=$!
