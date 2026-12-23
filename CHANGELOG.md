@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-23
+
+#### Fixed
+
+- `del` removes only wappman's own files. It used to remove the whole STATE_DIR with everything in it, and for a service
+  named `logs` the logs of all services. A state folder that holds other files now stays.
+- `del` keeps logs and state files that another service also uses, and names that service.
+- `clean` no longer removes `.pid`, `.id` and `.state` files that are not wappman's.
+- `del` without a terminal no longer suggests a `-y` flag, which does not exist.
+
 ## [1.2.0] - 2026-12-23
 
 **After upgrading, run `wappman restart <name>` for each running service whose APP_EXEC is a script.** That first restart

@@ -498,13 +498,12 @@ clean_locked() {
   fi
   
   # Remove all state files, but not the lock: whoever waits for it would then hold another one
-  local removed=0
-  for file in "$STATE_DIR"/*.{pid,id,state} "$STATE_DIR"/*.state.tmp*; do
-    if [ -f "$file" ]; then
-      rm -f "$file"
-      echo "Removed: $(basename "$file")"
-      removed=$((removed + 1))
-    fi
+  local removed=0 files file
+  mapfile -t files < <(state_files)
+  for file in "${files[@]}"; do
+    rm -f "$file"
+    echo "Removed: $(basename "$file")"
+    removed=$((removed + 1))
   done
   
   echo ""
@@ -818,6 +817,37 @@ cmd_del() {
   with_lock -x del_locked
 }
 
+# List a log file and its rotated copies
+log_files() {
+  local dir base ext="" file
+  dir=$(dirname "$1")
+  base=$(basename "$1")
+  if [[ "$base" == *.* ]]; then
+    ext=".${base##*.}"
+    base="${base%.*}"
+  fi
+  for file in "$1" "$dir/$base".????-??-??{,.?,.??}"$ext"; do
+    [ ! -f "$file" ] || echo "$file"
+  done
+}
+
+# The same file can be configured under different names
+real_path() {
+  readlink -f -- "$1" || echo "$1"
+}
+
+# List the paths that another service uses. Fails if its config cannot be read.
+service_paths() (
+  # This service's settings would hide the defaults of the other one
+  unset APP_EXEC MANAGER_LOG_FILE APP_LOG_FILE STATE_DIR
+  SERVICE_NAME="$1"
+  resolve_conf
+  load_config >/dev/null 2>&1 </dev/null 9>&- || exit 1
+  real_path "$MANAGER_LOG_FILE"
+  real_path "$APP_LOG_FILE"
+  real_path "$STATE_DIR"
+)
+
 del_locked() {
   # Check if anything is running
   if is_running || app_session > /dev/null; then
@@ -826,52 +856,45 @@ del_locked() {
     return 1
   fi
 
-  # Collect items to be deleted
-  local items=()
-  [ -f "$CONF" ] && items+=("Config:    $CONF")
-  [ -d "$STATE_DIR" ] && items+=("State dir: $STATE_DIR")
-  [ -f "$MANAGER_LOG_FILE" ] && items+=("Log:       $MANAGER_LOG_FILE")
-
-  # Rotated manager logs
-  local mgr_dir mgr_base mgr_ext
-  mgr_dir=$(dirname "$MANAGER_LOG_FILE")
-  mgr_base=$(basename "$MANAGER_LOG_FILE")
-  if [[ "$mgr_base" == *.* ]]; then
-    mgr_ext=".${mgr_base##*.}"
-    mgr_base="${mgr_base%.*}"
-  else
-    mgr_ext=""
-  fi
-  for rf in "${mgr_dir}/${mgr_base}".????-??-??${mgr_ext} "${mgr_dir}/${mgr_base}".????-??-??.?${mgr_ext} "${mgr_dir}/${mgr_base}".????-??-??.??${mgr_ext}; do
-    [ -f "$rf" ] && items+=("Log:       $rf")
-  done
-
-  if [ -n "${APP_LOG_FILE:-}" ] && [ "$APP_LOG_FILE" != "$MANAGER_LOG_FILE" ]; then
-    [ -f "$APP_LOG_FILE" ] && items+=("Log:       $APP_LOG_FILE")
-    # Rotated app logs
-    local app_dir app_base app_ext
-    app_dir=$(dirname "$APP_LOG_FILE")
-    app_base=$(basename "$APP_LOG_FILE")
-    if [[ "$app_base" == *.* ]]; then
-      app_ext=".${app_base##*.}"
-      app_base="${app_base%.*}"
-    else
-      app_ext=""
+  # Who else uses which path
+  local -A used_by=()
+  local svc paths path
+  while IFS= read -r svc; do
+    [ "$svc" != "$SERVICE_NAME" ] || continue
+    paths=$(service_paths "$svc") || true
+    if [ -z "$paths" ]; then
+      echo "WARNING: Cannot read the configuration of '$svc'. Check that it does not use the files below."
+      continue
     fi
-    for rf in "${app_dir}/${app_base}".????-??-??${app_ext} "${app_dir}/${app_base}".????-??-??.?${app_ext} "${app_dir}/${app_base}".????-??-??.??${app_ext}; do
-      [ -f "$rf" ] && items+=("Log:       $rf")
-    done
-  fi
+    while IFS= read -r path; do
+      used_by["$path"]="$svc"
+    done <<< "$paths"
+  done < <(list_services)
 
-  if [ "${#items[@]}" -eq 0 ]; then
-    echo "Nothing to delete for service '$SERVICE_NAME'."
-    return 0
+  # Collect the files to delete
+  local files=() kept=() found user
+  for path in "$MANAGER_LOG_FILE" "$APP_LOG_FILE"; do
+    mapfile -t found < <(log_files "$path")
+    user="${used_by["$(real_path "$path")"]:-}"
+    if [ -z "$user" ]; then
+      files+=("${found[@]}")
+    elif [ "${#found[@]}" -gt 0 ]; then
+      kept+=("$path (also used by '$user')")
+    fi
+    [ "$APP_LOG_FILE" != "$MANAGER_LOG_FILE" ] || break
+  done
+  user="${used_by["$(real_path "$STATE_DIR")"]:-}"
+  if [ -z "$user" ]; then
+    mapfile -t found < <(state_files)
+    files+=("${found[@]}" "$STATE_DIR/lock")
+  else
+    kept+=("$STATE_DIR (also used by '$user')")
   fi
+  files+=("$CONF")
 
   echo "The following will be deleted:"
-  for item in "${items[@]}"; do
-    echo "  $item"
-  done
+  printf '  %s\n' "${files[@]}"
+  [ "${#kept[@]}" -eq 0 ] || printf '  Kept: %s\n' "${kept[@]}"
   echo ""
 
   # Confirm if interactive
@@ -885,49 +908,26 @@ del_locked() {
         ;;
     esac
   else
-    echo "ERROR: Non-interactive mode. Use -y flag or run interactively."
+    echo "ERROR: del asks for confirmation. Run it in a terminal."
     return 1
   fi
 
   echo ""
 
-  # Delete log files (including rotated)
-  local deleted=0
-
-  # Manager logs
-  for rf in "$MANAGER_LOG_FILE" "${mgr_dir}/${mgr_base}".????-??-??${mgr_ext} "${mgr_dir}/${mgr_base}".????-??-??.?${mgr_ext} "${mgr_dir}/${mgr_base}".????-??-??.??${mgr_ext}; do
-    if [ -f "$rf" ]; then
-      rm -f "$rf"
-      echo "  Deleted: $rf"
-      deleted=$((deleted + 1))
-    fi
+  local file
+  for file in "${files[@]}"; do
+    rm -f "$file"
+    echo "  Deleted: $file"
   done
 
-  # App logs
-  if [ -n "${APP_LOG_FILE:-}" ] && [ "$APP_LOG_FILE" != "$MANAGER_LOG_FILE" ]; then
-    for rf in "$APP_LOG_FILE" "${app_dir}/${app_base}".????-??-??${app_ext} "${app_dir}/${app_base}".????-??-??.?${app_ext} "${app_dir}/${app_base}".????-??-??.??${app_ext}; do
-      if [ -f "$rf" ]; then
-        rm -f "$rf"
-        echo "  Deleted: $rf"
-        deleted=$((deleted + 1))
-      fi
-    done
-  fi
-
-  # Delete state directory
-  if [ -d "$STATE_DIR" ]; then
-    rm -rf "$STATE_DIR"
-    echo "  Deleted: $STATE_DIR/"
-    # Clean up parent dir if empty
-    local parent_dir
-    parent_dir=$(dirname "$STATE_DIR")
-    rmdir "$parent_dir" 2>/dev/null || true
-  fi
-
-  # Delete config file
-  if [ -f "$CONF" ]; then
-    rm -f "$CONF"
-    echo "  Deleted: $CONF"
+  # Remove the state folder and its parent, but only if they are empty
+  if [ -z "$user" ]; then
+    if rmdir "$STATE_DIR" 2>/dev/null; then
+      echo "  Deleted: $STATE_DIR/"
+      rmdir "$(dirname "$STATE_DIR")" 2>/dev/null || true
+    else
+      echo "  Kept: $STATE_DIR (a link, or contains other files)"
+    fi
   fi
 
   echo ""

@@ -141,7 +141,7 @@ APP_ARGS="--port 8080"
 | `log <name>`                  | View service logs (tail -f)                  |
 | `log-rotate <name\|all>`      | Rotate and clean old logs                    |
 | `clean <name\|all>`           | Clean state files                            |
-| `del <name>`                  | Delete service configuration                 |
+| `del <name>`                  | Delete a service: config, logs and state files (asks first) |
 
 ### Configuration Options
 
@@ -394,7 +394,7 @@ APP_ARGS="--port 8080"
 | `log <名稱>`                  | 查看服務日誌（tail -f）         |
 | `log-rotate <名稱\|all>`      | 輪替和清理舊日誌                |
 | `clean <名稱\|all>`           | 清理狀態文件                    |
-| `del <名稱>`                  | 刪除服務配置                    |
+| `del <名稱>`                  | 刪除服務：配置、日誌與狀態文件（會先詢問） |
 
 ### 配置選項
 

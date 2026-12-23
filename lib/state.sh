@@ -1,7 +1,7 @@
 #!/bin/bash
 # lib/state.sh - State directory management
 #
-# Provides: init_state_dir(), with_lock(), read_state(), write_state()
+# Provides: init_state_dir(), with_lock(), state_files(), read_state(), write_state()
 # Depends on: STATE_DIR (global)
 
 init_state_dir() {
@@ -19,6 +19,14 @@ with_lock() {
   local wait="$1"
   shift
   { flock "$wait" 9 || return 75; "$@"; } 9>"$STATE_DIR/lock"
+}
+
+# List wappman's own files in STATE_DIR, except the lock. The folder may hold files of others too.
+state_files() {
+  local file
+  for file in "$STATE_DIR"/{app,health,inotify}.{pid,id,state,state.tmp*}; do
+    [ ! -f "$file" ] || echo "$file"
+  done
 }
 
 read_state() {

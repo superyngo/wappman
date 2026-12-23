@@ -473,4 +473,98 @@ service a "APP_ARGS='\"x y\"'"
 run start a
 check "T7: a script without #! still runs in bash" runs a
 
+# del asks for confirmation, so it needs a terminal
+del() { # name, answer
+    echo "${2:-y}" | timeout 60 script -qec "'$wappman' del $1" /dev/null >"$tmp/out" 2>&1
+}
+own_folder() { # a folder with files of the user, some named like state files
+    mkdir -p "$tmp/mine/sub"
+    touch "$tmp/mine/"{notes.txt,mysql.pid,user.id,game.state} "$tmp/mine/sub/deep.txt"
+}
+own_files='game.state mysql.pid notes.txt sub user.id'
+files_in() { ls -A "$1" 2>/dev/null | tr '\n' ' ' | sed 's/ $//'; }
+
+new_case T11-default
+service a
+service b
+run start a
+run stop a
+run start b
+run stop b
+touch "$XDG_STATE_HOME/wappman/logs/wappman_a.2026-01-01.log" "$XDG_STATE_HOME/wappman/logs/app_a.2026-01-01.12.log"
+before="$(cd "$tmp" && find . | sort)"
+del a n
+check "T11: del without a yes deletes nothing" is "$(cd "$tmp" && find . | sort)" "$before"
+del a
+check "T11: del removes the config" not test -e "$conf/a.conf"
+check "T11: del removes the state folder" not test -e "$XDG_STATE_HOME/wappman/a"
+check "T11: del removes only its own logs" is "$(files_in "$XDG_STATE_HOME/wappman/logs")" "app_b.log wappman_b.log"
+check "T11: del leaves the other service alone" test -f "$(state b)/app.state"
+check "T28: del without a terminal fails" not run del b
+check "T28: and does not suggest -y" not grep -q -e '-y' "$tmp/out"
+check "T28: and deletes nothing" test -f "$conf/b.conf"
+
+new_case T11-folder
+own_folder
+service a "STATE_DIR=$tmp/mine"
+run start a
+run stop a
+touch "$tmp/mine/app.state.tmp" "$tmp/mine/health.state.tmp.12"
+run clean a
+check "T11: clean removes only wappman's files" is "$(files_in "$tmp/mine")" "${own_files/ mysql/ lock mysql}"
+own_folder
+run start a
+run stop a
+del a
+check "T11: del keeps other files in the state folder" is "$(files_in "$tmp/mine")" "$own_files"
+check "T11: del keeps its subfolders" test -f "$tmp/mine/sub/deep.txt"
+check "T11: del says that the folder stays" grep -q "Kept: *$tmp/mine" "$tmp/out"
+check "T11: del still removes the config" not test -e "$conf/a.conf"
+
+new_case T11-link
+own_folder
+ln -s "$tmp/mine" "$tmp/link"
+service a "STATE_DIR=$tmp/link/"
+run start a
+run stop a
+del a
+check "T11: del keeps other files behind a link" is "$(files_in "$tmp/mine")" "$own_files"
+
+new_case T11-parent
+service a "STATE_DIR=$XDG_STATE_HOME/wappman"
+service b
+run start b
+del a
+check "T11: del keeps the state of a service in a subfolder" runs b
+check "T11: del keeps the logs in a subfolder" test -f "$XDG_STATE_HOME/wappman/logs/wappman_b.log"
+
+new_case T11-logs
+for name in logs web; do
+    EDITOR=true run config "$name"
+    sed -i "s|^APP_EXEC=.*|APP_EXEC=$tmp/app|" "$conf/$name.conf"
+    run start "$name"
+    run stop "$name"
+done
+del logs
+check "T11: del of a service named logs keeps other logs" is "$(files_in "$XDG_STATE_HOME/wappman/logs")" "app_web.log wappman_web.log"
+
+# b names the same files in another way
+new_case T11-shared
+mkdir "$tmp/shared"
+ln -s "$tmp/shared" "$tmp/link"
+service a "MANAGER_LOG_FILE=$tmp/shared/m.log
+STATE_DIR=$tmp/shared/state"
+service b "APP_LOG_FILE=$tmp/link/m.log
+STATE_DIR=$tmp/link/state/"
+echo 'exit 1' >"$conf/c.conf"
+run start b
+run stop b
+touch "$tmp/shared/m.2026-01-01.log"
+del a
+check "T11: del keeps a log of another service" is "$(files_in "$tmp/shared")" "m.2026-01-01.log m.log state"
+check "T11: del keeps the state files of another service" test -f "$tmp/shared/state/app.state"
+check "T11: del says who uses them" is "$(grep -c "Kept: .*'b'" "$tmp/out")" 2
+check "T11: del warns about a config it cannot read" grep -q "WARNING: .*'c'" "$tmp/out"
+check "T11: del removes the rest" not test -e "$conf/a.conf"
+
 exit "$failed"
