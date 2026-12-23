@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-12-23
 
+- test: make the regression tests run on Ubuntu 26.04, the current CI image
 - ci: run `tests/regression.sh` on every push and before each release
 - fix: a stale PID file no longer makes `stop` kill, or `start` and `status` trust, an unrelated process that got the
   same PID. Each PID now has an `.id` file next to it with boot ID and start time; services started by v1.0.7 or

@@ -14,14 +14,16 @@ new_case() {
     export XDG_CONFIG_HOME="$tmp/config" XDG_STATE_HOME="$tmp/state"
     conf="$XDG_CONFIG_HOME/wappman"
     mkdir -p "$conf"
-    ln -s /bin/sleep "$tmp/app"
+    # A script, not a link to sleep: Ubuntu 26.04's sleep refuses to run under another name
+    printf '#!/bin/sh\nexec sleep 300\n' >"$tmp/app"
+    chmod +x "$tmp/app"
 }
 
 # Output goes to a file: the monitors keep stdout open, so a pipe would hang.
 run() { timeout 60 "$wappman" "$@" >"$tmp/out" 2>&1 </dev/null; }
 
 service() { # name, extra config lines
-    printf 'APP_EXEC=%s/app\nAPP_ARGS=300\nHEALTH_CHECK_INTERVAL=0\n%s\n' "$tmp" "${2:-}" >"$conf/$1.conf"
+    printf 'APP_EXEC=%s/app\nHEALTH_CHECK_INTERVAL=0\n%s\n' "$tmp" "${2:-}" >"$conf/$1.conf"
 }
 
 state() { echo "$XDG_STATE_HOME/wappman/$1/state"; }
@@ -88,7 +90,7 @@ RESTART_MIN_INTERVAL=0
 CRASH_RESTART_MAX=2
 CRASH_COMMAND='echo fired >>$tmp/hook'"
 run start a
-ln -sfn /bin/false "$tmp/app"
+rm "$tmp/app"
 kill "$(pid_of a)"
 for _ in $(seq 20); do
     grep -qs '^STATUS=stopped' "$(state a)/health.state" && break
