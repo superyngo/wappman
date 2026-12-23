@@ -22,6 +22,10 @@ jobs:
       - name: Shellcheck
         run: shellcheck -S warning -e SC1090,SC2034,SC2155 wappman lib/*.sh test.sh tests/*.sh
 
+      # The file watcher needs inotifywait
+      - name: Install inotify-tools
+        run: sudo apt-get update -q && sudo apt-get install -yq inotify-tools
+
       - name: Smoke test
         run: tests/smoke.sh
 

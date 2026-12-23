@@ -19,6 +19,7 @@ Monitors started by an older version keep the old behaviour, and one that a clos
   now write to the manager log.
 - The health checker and file watcher keep running when the terminal that ran only `wappman start` closes, as with
   `ssh -t host wappman start x`. They used to end silently, and a crashed app was then not restarted.
+- The automatic tests now also cover the file watcher; `inotifywait` was missing there.
 
 ## [1.2.2] - 2026-12-23
 
