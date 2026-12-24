@@ -16,6 +16,7 @@ The rows closed after v1.2.5 went out together as v1.3.0, as the owner asked.
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
 | T39 | 2026-12-24 | 2026-12-24 | P3 | CI does not test macOS. Put off by the owner: GitHub has few macOS runners | `.github/workflows/ci.yml` `test` | S | A macOS job runs the smoke and regression tests; until then they are run by hand on a Mac before a release |
+| T41 | 2026-12-24 | 2026-12-24 | P3 | When the wappman process that runs a hook is ended, for example by a hook that stops its own service, the temporary file with the output of the hook stays behind | `lib/hooks.sh` `run_hook`; one empty file per run of `tests/regression.sh` on a Mac | S | No new file in the temporary folder after `tests/regression.sh` |
 
 ## Pending verification
 
