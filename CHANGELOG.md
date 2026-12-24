@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### 2026-12-24
+## [1.4.0] - 2026-12-24
 
 **After upgrading, run `wappman restart-monitor <name>` for each running service with file watching.**
 That one run still writes the old lines into the log.
@@ -15,11 +15,11 @@ That one run still writes the old lines into the log.
 **On macOS, after upgrading from v1.0.x, run `wappman restart <name>` for each running service.** Until then its old health
 checker goes on, and `stop` does not find the processes that the app started.
 
-#### Changed
+### Changed
 
 - wappman now needs Perl, also on Linux. It no longer needs `flock` and `setsid` from util-linux, nor `timeout`.
 
-#### Fixed
+### Fixed
 
 - wappman works on macOS again, with the tools that macOS has. From v1.1.0 to v1.3.0, `start` refused every service there and
   suggested packages that did not help. File watching needs no package there: wappman checks the files each second.
@@ -380,7 +380,8 @@ an older version do not use the new lock, and can still start a second copy of t
 - English and Traditional Chinese documentation
 - MIT License
 
-[Unreleased]: https://github.com/superyngo/wappman/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/superyngo/wappman/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/superyngo/wappman/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/superyngo/wappman/compare/v1.2.5...v1.3.0
 [1.2.5]: https://github.com/superyngo/wappman/compare/v1.2.4...v1.2.5
 [1.2.4]: https://github.com/superyngo/wappman/compare/v1.2.3...v1.2.4

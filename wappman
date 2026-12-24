@@ -18,7 +18,7 @@
 set -euo pipefail
 
 # The release workflow refuses a tag that differs
-WAPPMAN_VERSION="1.3.0"
+WAPPMAN_VERSION="1.4.0"
 
 # Called by an app that wappman manages: leave its session, or stopping the app would end this command too.
 # With a terminal, this is a session of its own already.
