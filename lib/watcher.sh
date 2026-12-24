@@ -98,6 +98,9 @@ start_inotify_watcher() {
       log "inotify: a restart is still due"
     fi
     
+    # When the watcher is ended, bash reports that this command was killed, and since 5.3 prints all of it.
+    # Only the loop keeps the log as its error output.
+    exec 3>&2 2>/dev/null
     # Start inotifywait and capture its output
     inotifywait -m \
       -e close_write -e moved_to -e delete_self \
@@ -168,7 +171,7 @@ start_inotify_watcher() {
       [ "$due" != "restart_file" ] || rm -f "$RESTART_FILE" 2>/dev/null || true
       due=""
       write_state inotify "RESTART_DUE="
-    done
+    done 2>&3 3>&-
   ) </dev/null >>"$MANAGER_LOG_FILE" 2>&1 &
   set +m
   

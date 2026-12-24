@@ -959,4 +959,17 @@ new_case T31
 run --version
 check "T31: --version prints the version" grep -Eqx 'wappman [0-9]+\.[0-9]+\.[0-9]+' "$tmp/out"
 
+new_case T37
+counting_app
+echo 1 >"$tmp/watched"
+service a "RESTART_MIN_INTERVAL=0
+WATCH_FILES=$tmp/watched"
+run start a
+sleep 1
+echo 2 >"$tmp/watched"
+check "T37: a changed file restarts the app" wait_for 10 restarted
+run restart-monitor a
+run stop a
+check "T37: ending the watcher writes only log lines" not grep -v '^\[' "$XDG_STATE_HOME/wappman/logs/wappman_a.log"
+
 exit "$failed"

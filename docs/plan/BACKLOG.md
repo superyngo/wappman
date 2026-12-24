@@ -8,7 +8,7 @@ last checked against the tree — not when it was opened.
 ## Open
 
 T1–T31 come from the [2026-12-23 code audit](../audit/2026-12-23-code-audit.md), whose finding ID opens each row.
-T32 was found while fixing T3, T33 and T34 while fixing T10, T35 while fixing T15, T36 while fixing T18.
+T32 was found while fixing T3, T33 and T34 while fixing T10, T35 while fixing T15, T36 while fixing T18, T37 while checking T30.
 Effort: S is one function or file, M is several.
 The rows closed after v1.2.5 went out together as v1.3.0, as the owner asked.
 
@@ -37,7 +37,6 @@ that would promote it to Open, and the date it was last re-read.
 | Item | Why not now | Trigger | Re-read |
 |---|---|---|---|
 | `stop` can end a monitor between launching the app and saving its PID (`lib/app.sh` `start_app`), leaving a copy it cannot find | The gap is a few instructions; not seen in 20 rounds of `stop` during concurrent restarts | A report, or a failing T6 check | 2026-12-23 |
-| With bash 5.3 (Ubuntu 26.04), ending the file watcher prints about 20 lines of its own code into the manager log (`lib/watcher.sh` `start_inotify_watcher`); older versions print only `Terminated` | Only untidy; v1.2.5 does it too | A report, or the next change to the watcher | 2026-12-23 |
 
 ## Done
 
@@ -79,3 +78,4 @@ that would promote it to Open, and the date it was last re-read.
 | T31 | L7: No `--version` | `WAPPMAN_VERSION` in `wappman`; the release workflow compares it with the tag; `tests/regression.sh` T31 |
 | T30 | L6: Hook running, process stopping and rotated-log patterns are duplicated | One hook runner (`lib/hooks.sh` `run_hook`), one stop routine for the monitors (`lib/app.sh` `stop_monitor`), one list of rotated logs (`lib/commands.sh` `log_files`); all regression tests pass before and after |
 | T24 | M11: Release workflow hides copy errors, has a dead notes fallback, and a movable action tag | `.github/workflows/release.yml` `create-release`: its scripts fail on each fault when run locally, and v1.3.0 was published with it, complete with notes and archive |
+| T37 | Ending the file watcher writes `Terminated` into the manager log, and with bash 5.3 also about 20 lines of its own code | Only the loop of the watcher writes its errors to the log (`lib/watcher.sh` `start_inotify_watcher`); `tests/regression.sh` T37 |

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-24
+
+#### Fixed
+
+- `stop` and `restart-monitor` no longer write `Terminated`, or with bash 5.3 about 20 lines of wappman's own code, into the
+  manager log of a service with file watching.
+
 ## [1.3.0] - 2026-12-23
 
 **After upgrading, run `wappman restart-monitor <name>` for each running service with a health check or file watching.**
