@@ -9,11 +9,14 @@ last checked against the tree — not when it was opened.
 
 T1–T31 come from the [2026-12-23 code audit](../audit/2026-12-23-code-audit.md), whose finding ID opens each row.
 T32 was found while fixing T3, T33 and T34 while fixing T10, T35 while fixing T15, T36 while fixing T18, T37 while checking T30.
+T38 and T39 come from the update to v1.3.0 on the owner's Mac.
 Effort: S is one function or file, M is several.
 The rows closed after v1.2.5 went out together as v1.3.0, as the owner asked.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
+| T38 | 2026-12-24 | 2026-12-24 | P1 | Since v1.1.0 no service starts on macOS, and the error suggests packages that do not help. The owner wants one version for Linux and macOS | `lib/config.sh` `preflight_check`; `lib/state.sh` `with_lock`; `lib/status.sh` `process_id`; `lib/app.sh` `launch_app`, `app_alive` | M | Smoke and regression tests pass on Linux and on macOS with its own bash 3.2 (file watching excepted); a service started by v1.3.0 is still recognised |
+| T39 | 2026-12-24 | 2026-12-24 | P3 | CI does not test macOS. Put off by the owner: GitHub has few macOS runners | `.github/workflows/ci.yml` `test` | S | After T38: a macOS job runs the smoke and regression tests; until then they are run by hand on a Mac before a release |
 
 ## Pending verification
 
