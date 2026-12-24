@@ -15,6 +15,7 @@ The rows closed after v1.2.5 went out together as v1.3.0, as the owner asked.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
+| T40 | 2026-12-24 | 2026-12-24 | P1 | File watching does not work on macOS, which has no inotify. The owner needs it there; it goes into the next release | `lib/config.sh` `preflight_check`, `lib/watcher.sh` `start_inotify_watcher` | M | On macOS, a changed watched file and `RESTART_FILE` restart the app; the file watching checks in `tests/regression.sh` run there too |
 | T39 | 2026-12-24 | 2026-12-24 | P3 | CI does not test macOS. Put off by the owner: GitHub has few macOS runners | `.github/workflows/ci.yml` `test` | S | A macOS job runs the smoke and regression tests; until then they are run by hand on a Mac before a release |
 
 ## Pending verification
