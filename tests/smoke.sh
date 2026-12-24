@@ -26,7 +26,7 @@ expect_status() {
 }
 
 EDITOR=true "$wappman" config smoke >"$tmp/out" 2>&1 </dev/null || fail "config"
-sed -i 's|^APP_EXEC=.*|APP_EXEC=/bin/sleep|; s|^APP_ARGS=.*|APP_ARGS=300|' "$conf"
+sed -i.bak 's|^APP_EXEC=.*|APP_EXEC=/bin/sleep|; s|^APP_ARGS=.*|APP_ARGS=300|' "$conf"
 
 # Output goes to a file: the monitors keep stdout open, so a pipe would hang.
 "$wappman" start smoke >"$tmp/out" 2>&1 </dev/null || fail "start"
