@@ -22,7 +22,7 @@ checker goes on, and `stop` does not find the processes that the app started.
 #### Fixed
 
 - wappman works on macOS again, with the tools that macOS has. From v1.1.0 to v1.3.0, `start` refused every service there and
-  suggested packages that did not help. File watching remains Linux only, and `start` now says so.
+  suggested packages that did not help. File watching needs no package there: wappman checks the files each second.
 - `stop` and `restart-monitor` no longer write `Terminated`, or with bash 5.3 about 20 lines of wappman's own code, into the
   manager log of a service with file watching.
 

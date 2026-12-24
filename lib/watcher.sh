@@ -1,7 +1,7 @@
 #!/bin/bash
-# lib/watcher.sh - File watcher (inotify) background process
+# lib/watcher.sh - File watcher (inotify, on macOS a check each second) background process
 #
-# Provides: build_watch_paths(), watched_content(), start_inotify_watcher()
+# Provides: build_watch_paths(), watched_content(), app_saved_at(), watch_events(), start_inotify_watcher()
 # Depends on: log(), read_state(), write_state(), restart_app(), started_recently(), close_files(),
 #             WATCH_FILES, RESTART_FILE, STATE_DIR, RESTART_MIN_INTERVAL (globals)
 
@@ -70,6 +70,51 @@ watched_content() {
   cat -- "${WATCH_FILES_ARRAY[@]}" 2>/dev/null </dev/null | cksum
 }
 
+# When the PID file of the app was written, in seconds
+app_saved_at() {
+  perl -e 'print +(stat shift)[9] || 0' "$STATE_DIR/app.pid"
+}
+
+# Print time|path|event for each change, on macOS also an empty line each second. Runs as the last command of a
+# subshell, so that the program that finds the changes is a child of the watcher
+watch_events() {
+  if [[ "$OSTYPE" != darwin* ]]; then
+    exec inotifywait -m \
+      -e close_write -e moved_to -e delete_self \
+      --timefmt '%s' --format '%T|%w%f|%e' \
+      "${WATCH_PATHS[@]}" 2>&1
+  fi
+  # macOS has no inotify. A change counts once the file stays the same for a second, or it may be half written.
+  # The empty lines are for the loop that reads this: bash 3.2 cannot tell a timeout of read from the end of the input
+  exec perl -MTime::HiRes=stat -e '
+    $| = 1;
+    my $watcher = getppid;
+    my $changed; # also when the file was renamed
+    sub look { my @s = stat $_[0]; $changed = $s[10]; @s ? "@s[1, 7, 9]" : "" } # inode, size, time of writing
+    my %known = map { $_ => look($_) } @ARGV;
+    my (%new, %time);
+    my $last = time;
+    while (sleep 1) {
+      exit if getppid != $watcher;
+      print "\n";
+      for my $file (keys %known) {
+        my $now = look($file);
+        if ($now eq "" or $now eq $known{$file}) {
+          $known{$file} = $now;
+          delete $new{$file};
+        } elsif ($now eq ($new{$file} // "")) {
+          $known{$file} = $now;
+          print "$time{$file}|$file|changed\n";
+        } else {
+          $new{$file} = $now;
+          # When it happened, not when it was seen: the app may have started in between
+          $time{$file} = $changed > $last ? int $changed : $last;
+        }
+      }
+      $last = time;
+    }' -- ${WATCH_FILES_ARRAY[@]+"${WATCH_FILES_ARRAY[@]}"} ${RESTART_FILE:+"$RESTART_FILE"}
+}
+
 start_inotify_watcher() {
   private_file "$MANAGER_LOG_FILE"
   # Own process group (set -m), or closing the terminal that ran wappman would end the monitor.
@@ -94,23 +139,23 @@ start_inotify_watcher() {
     
     # The watcher before this one may have left a restart that was still due, unless the app has started since
     if [ -n "$(read_state inotify RESTART_DUE)" ] &&
-      [ "$(read_state inotify LAST_EVENT_TIME)" -ge "$(stat -c %Y "$STATE_DIR/app.pid" 2>/dev/null || echo 0)" ]; then
+      [ "$(read_state inotify LAST_EVENT_TIME)" -ge "$(app_saved_at)" ]; then
       due=$(read_state inotify RESTART_DUE)
       seen=$(read_state inotify WATCHED_SEEN)
       log "inotify: a restart is still due"
     fi
     
+    # While a restart is due, the loop looks each second whether it may be done
+    local wait="-t 1"
+    [[ "$OSTYPE" != darwin* ]] || wait=""
+    
     # When the watcher is ended, bash reports that this command was killed, and since 5.3 prints all of it.
     # Only the loop keeps the log as its error output.
     exec 3>&2 2>/dev/null
-    # Start inotifywait and capture its output
-    inotifywait -m \
-      -e close_write -e moved_to -e delete_self \
-      --timefmt '%s' --format '%T|%w%f|%e' \
-      "${WATCH_PATHS[@]}" 2>&1 | while true; do
+    watch_events | while true; do
       
       local rc=0 time="" path="" ev=""
-      IFS='|' read -r ${due:+-t 1} time path ev || rc=$?
+      IFS='|' read -r ${due:+$wait} time path ev || rc=$?
       # Above 128: nothing new within the second
       [ "$rc" -eq 0 ] || [ "$rc" -gt 128 ] || break
       
@@ -132,14 +177,14 @@ start_inotify_watcher() {
           "LAST_EVENT_PATH=$path"
         
         # Events wait here while a restart runs: the app may have started after this one
-        if [ "$time" -lt "$(stat -c %Y "$STATE_DIR/app.pid" 2>/dev/null || echo 0)" ]; then
+        if [ "$time" -lt "$(app_saved_at)" ]; then
           log "inotify: $path ($ev) -> no restart, the app was started after that"
           seen=""
           [ "$reason" != "restart_file" ] || rm -f "$RESTART_FILE" 2>/dev/null || true
           continue
         fi
         
-        if started_recently; then
+        if started_recently "$time"; then
           log "inotify: $path ($ev) -> restart once ${RESTART_MIN_INTERVAL}s have passed since the last start"
           [ "$reason" = "restart_file" ] || reason="postponed_$reason"
         else

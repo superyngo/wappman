@@ -9,13 +9,12 @@ last checked against the tree — not when it was opened.
 
 T1–T31 come from the [2026-12-23 code audit](../audit/2026-12-23-code-audit.md), whose finding ID opens each row.
 T32 was found while fixing T3, T33 and T34 while fixing T10, T35 while fixing T15, T36 while fixing T18, T37 while checking T30.
-T38 and T39 come from the update to v1.3.0 on the owner's Mac.
+T38 to T40 come from the update to v1.3.0 on the owner's Mac.
 Effort: S is one function or file, M is several.
 The rows closed after v1.2.5 went out together as v1.3.0, as the owner asked.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| T40 | 2026-12-24 | 2026-12-24 | P1 | File watching does not work on macOS, which has no inotify. The owner needs it there; it goes into the next release | `lib/config.sh` `preflight_check`, `lib/watcher.sh` `start_inotify_watcher` | M | On macOS, a changed watched file and `RESTART_FILE` restart the app; the file watching checks in `tests/regression.sh` run there too |
 | T39 | 2026-12-24 | 2026-12-24 | P3 | CI does not test macOS. Put off by the owner: GitHub has few macOS runners | `.github/workflows/ci.yml` `test` | S | A macOS job runs the smoke and regression tests; until then they are run by hand on a Mac before a release |
 
 ## Pending verification
@@ -83,3 +82,4 @@ that would promote it to Open, and the date it was last re-read.
 | T24 | M11: Release workflow hides copy errors, has a dead notes fallback, and a movable action tag | `.github/workflows/release.yml` `create-release`: its scripts fail on each fault when run locally, and v1.3.0 was published with it, complete with notes and archive |
 | T37 | Ending the file watcher writes `Terminated` into the manager log, and with bash 5.3 also about 20 lines of its own code | Only the loop of the watcher writes its errors to the log (`lib/watcher.sh` `start_inotify_watcher`); `tests/regression.sh` T37 |
 | T38 | Since v1.1.0 no service starts on macOS, and the error suggests packages that do not help | One version for both systems ([ADR 0002](../adr/0002-linux-and-macos.md)); smoke and regression tests pass on Linux and macOS; `tests/regression.sh` T38, and T4 for the upgrade from v1.0.8 |
+| T40 | File watching does not work on macOS, which has no inotify | There Perl compares the files each second (`lib/watcher.sh` `watch_events`, [ADR 0003](../adr/0003-file-watching-on-macos.md)); `tests/regression.sh` T40, and the other file watching checks now run on macOS too |

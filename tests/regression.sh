@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: tests/regression.sh [path-to-wappman]
-# One check per fixed bug, named after its row in docs/plan/BACKLOG.md. On macOS, checks of the file watcher
-# and of other things that only Linux has are skipped, and listed as such.
+# One check per fixed bug, named after its row in docs/plan/BACKLOG.md. On macOS, checks of
+# things that only Linux has are skipped, and listed as such.
 set -uo pipefail
 
 wappman="$(readlink -f "${1:-$(dirname "$0")/../wappman}")"
@@ -26,7 +26,6 @@ open_file() { # pid, file descriptor
 terminal() { # seconds, shell command: run it as the only command of a terminal, which closes when it ends
     if $linux; then limit "$1" script -qec "$2" /dev/null; else limit "$1" script -q /dev/null /bin/sh -c "$2"; fi
 }
-watch() { ! $linux || echo "WATCH_FILES=$1"; }
 # macOS inspects a new program for 0.3 s when it first runs, longer than wappman waits to see whether an app dies.
 # Changing the content later does not repeat that.
 first_run() { printf '#!/bin/sh\n' >"$1"; chmod +x "$1"; "$1"; }
@@ -707,13 +706,9 @@ check "T10: restart returns to a reader" piped restart health
 kill -9 "$(pid_of health health)"
 check "T10: restart-app that starts a dead monitor returns to a reader" piped restart-app health
 check "T10: that monitor runs" alive "$(pid_of health health)"
-if $linux; then
-    service watch "WATCH_FILES=$tmp/watched"
-    check "T10: start with a file watcher returns to a reader" piped start watch
-    check "T10: the file watcher runs after that" alive "$(pid_of watch inotify)"
-else
-    skip "T10: the same with a file watcher"
-fi
+service watch "WATCH_FILES=$tmp/watched"
+check "T10: start with a file watcher returns to a reader" piped start watch
+check "T10: the file watcher runs after that" alive "$(pid_of watch inotify)"
 check "T10: start of an app that fails returns to a reader" piped start bad
 run stop bad
 kill -9 "$(pid_of health health)"
@@ -724,15 +719,11 @@ check "T10: a monitor starts without a log folder" alive "$(pid_of health health
 new_case T33
 touch "$tmp/watched"
 service a "HEALTH_CHECK_INTERVAL=1
-$(watch "$tmp/watched")"
+WATCH_FILES=$tmp/watched"
 in_terminal start a
 check "T33: the app runs after its terminal closed" runs a
 check "T33: the health checker runs after its terminal closed" alive "$(pid_of a health)"
-if $linux; then
-    check "T33: the file watcher runs after its terminal closed" alive "$(pid_of a inotify)"
-else
-    skip "T33: the file watcher runs after its terminal closed"
-fi
+check "T33: the file watcher runs after its terminal closed" alive "$(pid_of a inotify)"
 
 new_case T15
 service a "RESTART_MIN_INTERVAL=60
@@ -766,15 +757,11 @@ check "T27: status shows a crashed app as crashed" grep -q '^  Status:   crashed
 new_case T17
 touch "$tmp/watched"
 service a "HEALTH_CHECK_INTERVAL=977
-$(watch "$tmp/watched")"
+WATCH_FILES=$tmp/watched"
 run start a
 sleep 0.5
 check "T23: the state file has the PID of the health checker" grep -qx "PID=$(pid_of a health)" "$(state a)/health.state"
-if $linux; then
-    check "T23: the log has the PID of the file watcher" grep -q "inotify watcher started (pid=$(pid_of a inotify)," "$XDG_STATE_HOME/wappman/logs/wappman_a.log"
-else
-    skip "T23: the log has the PID of the file watcher"
-fi
+check "T23: the log has the PID of the file watcher" grep -q "inotify watcher started (pid=$(pid_of a inotify)," "$XDG_STATE_HOME/wappman/logs/wappman_a.log"
 run stop a
 check "T17: stop does not have to kill the health checker" not grep -q 'Force killing' "$tmp/out"
 check "T17: stop leaves no sleep behind" is "$(processes 'sleep 977')" 0
@@ -793,24 +780,20 @@ kill "$checker"
 check "T17: the health checker ends" wait_for 3 not alive "$checker"
 check "T17: an app that it restarted runs on" alive "$(pid_of a)"
 
-if $linux; then
-    new_case T19
-    counting_app
-    touch "$tmp/watched"
-    service a "RESTART_MIN_INTERVAL=0
-    WATCH_FILES=watched
-    RESTART_FILE=trigger"
-    (cd "$tmp" && run start a)
-    sleep 1
-    echo x >"$tmp/watched"
-    started() { [ "$(starts)" = "$1" ] && status_is running; }
-    check "T19: a watched file without a folder triggers a restart" wait_for 10 started 2
-    sleep 0.5
-    echo x >"$tmp/trigger"
-    check "T19: so does a restart file without a folder" wait_for 10 started 3
-else
-    skip "T19: watched files without a folder"
-fi
+new_case T19
+counting_app
+touch "$tmp/watched"
+service a "RESTART_MIN_INTERVAL=0
+WATCH_FILES=watched
+RESTART_FILE=trigger"
+(cd "$tmp" && run start a)
+sleep 1
+echo x >"$tmp/watched"
+started() { [ "$(starts)" = "$1" ] && status_is running; }
+check "T19: a watched file without a folder triggers a restart" wait_for 10 started 2
+sleep 0.5
+echo x >"$tmp/trigger"
+check "T19: so does a restart file without a folder" wait_for 10 started 3
 
 new_case T20
 logs="$XDG_STATE_HOME/wappman/logs"
@@ -855,63 +838,51 @@ $1"
 }
 has_read() { is "$(paste -sd' ' "$tmp/read")" "$1"; }
 
-if $linux; then
-    new_case T18
-    reader "RESTART_MIN_INTERVAL=3
-    RESTART_COMMAND='echo x >>$tmp/hook'"
-    for i in 2 3 4; do echo "v$i" >"$tmp/watched"; sleep 0.2; done
-    check "T18: a change within the minimum interval restarts the app later" wait_for 10 has_read "v1 v4"
-    sleep 1
-    echo x >"$tmp/trigger"
-    sleep 0.5
-    check "T18: a restart file stays until its restart" test -e "$tmp/trigger"
-    check "T18: a restart file within the interval restarts the app later" wait_for 10 has_read "v1 v4 v4"
-    check "T18: the restart file is gone after that" wait_for 5 not test -e "$tmp/trigger"
-    sleep 4
-    check "T18: several changes give one restart" has_read "v1 v4 v4"
-    check "T18: and run RESTART_COMMAND once" is "$(hooks)" 2
-    echo v5 >"$tmp/watched"
-    wait_for 10 has_read "v1 v4 v4 v5"
-    sleep 0.5
-    echo v6 >"$tmp/watched"
-    sleep 0.5
-    run stop a
-    sleep 4
-    check "T18: stop also ends a restart that waits" has_read "v1 v4 v4 v5"
-else
-    skip "T18: a change within the minimum interval"
-fi
+new_case T18
+reader "RESTART_MIN_INTERVAL=3
+RESTART_COMMAND='echo x >>$tmp/hook'"
+for i in 2 3 4; do echo "v$i" >"$tmp/watched"; sleep 0.2; done
+check "T18: a change within the minimum interval restarts the app later" wait_for 10 has_read "v1 v4"
+sleep 1
+echo x >"$tmp/trigger"
+sleep 0.5
+check "T18: a restart file stays until its restart" test -e "$tmp/trigger"
+check "T18: a restart file within the interval restarts the app later" wait_for 10 has_read "v1 v4 v4"
+check "T18: the restart file is gone after that" wait_for 5 not test -e "$tmp/trigger"
+sleep 4
+check "T18: several changes give one restart" has_read "v1 v4 v4"
+check "T18: and run RESTART_COMMAND once" is "$(hooks)" 2
+echo v5 >"$tmp/watched"
+wait_for 10 has_read "v1 v4 v4 v5"
+sleep 0.5
+echo v6 >"$tmp/watched"
+sleep 0.5
+run stop a
+sleep 4
+check "T18: stop also ends a restart that waits" has_read "v1 v4 v4 v5"
 
-if $linux; then
-    new_case T18-delay
-    reader "RESTART_MIN_INTERVAL=3
-    RESTART_DELAY=2"
-    sleep 3
-    echo v2 >"$tmp/watched"
-    sleep 1
-    echo v3 >"$tmp/watched"
-    wait_for 10 has_read "v1 v3"
-    sleep 7
-    check "T18: a change that the app has already read gives no second restart" has_read "v1 v3"
-    echo v4 >"$tmp/watched"
-    sleep 1
-    echo v5 >"$tmp/watched"
-    wait_for 10 has_read "v1 v3 v5"
-    sleep 1
-    echo v4 >"$tmp/watched"
-    check "T18: going back to the content before that restarts the app" wait_for 10 has_read "v1 v3 v5 v4"
-else
-    skip "T18: a change during the restart delay"
-fi
+new_case T18-delay
+reader "RESTART_MIN_INTERVAL=3
+RESTART_DELAY=2"
+sleep 3
+echo v2 >"$tmp/watched"
+sleep 1
+echo v3 >"$tmp/watched"
+wait_for 10 has_read "v1 v3"
+sleep 7
+check "T18: a change that the app has already read gives no second restart" has_read "v1 v3"
+echo v4 >"$tmp/watched"
+sleep 1
+echo v5 >"$tmp/watched"
+wait_for 10 has_read "v1 v3 v5"
+sleep 1
+echo v4 >"$tmp/watched"
+check "T18: going back to the content before that restarts the app" wait_for 10 has_read "v1 v3 v5 v4"
 
-if $linux; then
-    new_case T18-own
-    reader "RESTART_MIN_INTERVAL=2" "(sleep 1; echo own >'$tmp/watched') &"
-    sleep 10
-    check "T18: an app that writes its own watched file is not restarted forever" has_read "v1 own"
-else
-    skip "T18: an app that writes its own watched file"
-fi
+new_case T18-own
+reader "RESTART_MIN_INTERVAL=2" "(sleep 1; echo own >'$tmp/watched') &"
+sleep 10
+check "T18: an app that writes its own watched file is not restarted forever" has_read "v1 own"
 
 logs() { echo "$XDG_STATE_HOME/wappman/logs"; }
 
@@ -939,34 +910,30 @@ rm -r "$(logs)"
 run restart-app a
 check "T22: logs that were deleted come back as private" is "$(mode "$(logs)/wappman_a.log") $(mode "$(logs)/app_a.log")" "600 600"
 
-if $linux; then
-    new_case T36
-    reader "RESTART_MIN_INTERVAL=6"
-    sleep 1
-    echo v2 >"$tmp/watched"
-    sleep 1
-    run restart-monitor a
-    check "T36: a restart that waits is not forgotten by restart-monitor" wait_for 12 has_read "v1 v2"
-    sleep 7
-    check "T36: and is done only once" has_read "v1 v2"
-    run restart-monitor a
-    sleep 2
-    check "T36: restart-monitor alone gives no restart" has_read "v1 v2"
-    echo v3 >"$tmp/watched"
-    wait_for 10 has_read "v1 v2 v3"
-    sleep 1
-    echo v4 >"$tmp/watched"
-    sleep 1
-    run stop a
-    run restart-monitor a
-    sleep 8
-    check "T36: stop also ends a restart that restart-monitor would take over" has_read "v1 v2 v3"
-else
-    skip "T36: restart-monitor while a restart waits"
-fi
+new_case T36
+reader "RESTART_MIN_INTERVAL=6"
+sleep 1
+echo v2 >"$tmp/watched"
+sleep 3 # macOS needs up to 2 s to notice it
+run restart-monitor a
+check "T36: a restart that waits is not forgotten by restart-monitor" wait_for 12 has_read "v1 v2"
+sleep 7
+check "T36: and is done only once" has_read "v1 v2"
+run restart-monitor a
+sleep 2
+check "T36: restart-monitor alone gives no restart" has_read "v1 v2"
+echo v3 >"$tmp/watched"
+wait_for 10 has_read "v1 v2 v3"
+sleep 1
+echo v4 >"$tmp/watched"
+sleep 3
+run stop a
+run restart-monitor a
+sleep 8
+check "T36: stop also ends a restart that restart-monitor would take over" has_read "v1 v2 v3"
 
 new_case T34
-service a "$(watch "$tmp/app")"
+service a "WATCH_FILES=$tmp/app"
 sed -i.bak 's/^HEALTH_CHECK_INTERVAL=0/HEALTH_CHECK_INTERVAL=60/' "$conf/a.conf"
 printf '#!/bin/sh\nls /dev/fd >"%s/fds"\nexec sleep 300\n' "$tmp" >"$tmp/app"
 holding() { ( lock_fd 7; exec 12<"$tmp/app"; run "$@" ) 7>"$tmp/caller-lock"; } # a caller with a lock and another open file
@@ -976,7 +943,7 @@ check "T34: the app gets no other open files" not grep -Eqx '7|9|12' "$tmp/fds"
 holding restart-monitor a
 check "T34: also after restart-monitor" is_free "$tmp/caller-lock"
 run status a
-check "T34: app and monitors run" is "$(grep -c 'running ' "$tmp/out")" "$($linux && echo 3 || echo 2)"
+check "T34: app and monitors run" is "$(grep -c 'running ' "$tmp/out")" 3
 
 new_case T35
 counting_app
@@ -1023,22 +990,45 @@ new_case T31
 run --version
 check "T31: --version prints the version" grep -Eqx 'wappman [0-9]+\.[0-9]+\.[0-9]+' "$tmp/out"
 
-if $linux; then
-    new_case T37
-    counting_app
-    echo 1 >"$tmp/watched"
-    service a "RESTART_MIN_INTERVAL=0
-    WATCH_FILES=$tmp/watched"
-    run start a
-    sleep 1
-    echo 2 >"$tmp/watched"
-    check "T37: a changed file restarts the app" wait_for 10 restarted
-    run restart-monitor a
-    run stop a
-    check "T37: ending the watcher writes only log lines" not grep -v '^\[' "$XDG_STATE_HOME/wappman/logs/wappman_a.log"
-else
-    skip "T37: the log after the watcher ends"
-fi
+new_case T37
+counting_app
+echo 1 >"$tmp/watched"
+service a "RESTART_MIN_INTERVAL=0
+WATCH_FILES=$tmp/watched"
+run start a
+sleep 1
+echo 2 >"$tmp/watched"
+check "T37: a changed file restarts the app" wait_for 10 restarted
+run restart-monitor a
+run stop a
+check "T37: ending the watcher writes only log lines" not grep -v '^\[' "$XDG_STATE_HOME/wappman/logs/wappman_a.log"
+
+new_case T40
+reader "RESTART_MIN_INTERVAL=0"
+sleep 1
+echo v2 >"$tmp/new"
+mv "$tmp/new" "$tmp/watched"
+check "T40: a file that replaces the watched one restarts the app" wait_for 10 has_read "v1 v2"
+sleep 1
+chmod 600 "$tmp/watched"
+cat "$tmp/watched" >/dev/null
+sleep 3
+check "T40: a new mode and reading do not" has_read "v1 v2"
+{ echo v3; sleep 0.7; echo v4; sleep 0.7; echo v5; } >"$tmp/watched"
+wait_for 10 has_read "v1 v2 v3 v4 v5"
+sleep 3
+check "T40: a file is read once it is complete" has_read "v1 v2 v3 v4 v5"
+rm "$tmp/watched"
+sleep 2
+echo v6 >"$tmp/new"
+an_hour_old "$tmp/new"
+mv "$tmp/new" "$tmp/watched"
+check "T40: a deleted file restarts the app when it is back, also as an old one" wait_for 10 has_read "v1 v2 v3 v4 v5 v6"
+watcher="$(pid_of a inotify)"
+events="$(pgrep -P "$watcher" 'perl|inotifywait')"
+check "T40: the process that finds the changes is a child of the watcher" alive "$events"
+run stop a
+check "T40: stop ends it" not alive "$events"
 
 # Bash 3.2 and macOS lack these. Nothing but this check sees them on Linux
 new_case T38

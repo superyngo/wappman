@@ -8,13 +8,13 @@
 
 ### Overview
 
-**wappman** is a user-level service manager for Linux and macOS. It manages multiple service lifecycles (start/stop/restart) with optional health checking (periodic process monitoring) and file watching (auto-restart on file changes). A Bash script that needs only Perl besides the standard tools, and inotify-tools for file watching.
+**wappman** is a user-level service manager for Linux and macOS. It manages multiple service lifecycles (start/stop/restart) with optional health checking (periodic process monitoring) and file watching (auto-restart on file changes). A Bash script that needs only Perl besides the standard tools, and on Linux inotify-tools for file watching.
 
 ### Features
 
 - 🚀 **Service Lifecycle Management** - Start, stop, restart services with ease
 - 🔍 **Health Monitoring** - Periodic process health checking with configurable intervals
-- 👁️ **File Watching** - Auto-restart services when configuration files change (Linux only)
+- 👁️ **File Watching** - Auto-restart services when configuration files change
 - 📊 **Status Reporting** - Real-time service status and uptime information
 - 📝 **Logging** - Centralized logging, with log rotation on command (`log-rotate`)
 - 🔄 **Crash Recovery** - Automatic restart on crashes with configurable retry limits
@@ -33,7 +33,7 @@
 
 #### Limits on macOS
 
-- No file watching: `start` refuses a service with `WATCH_FILES` or `RESTART_FILE`.
+- File watching checks the files each second, so a restart follows a change after 1 to 2 seconds instead of at once.
 - `stop` ends the app and the processes it started, but not those that moved to a process group of their own.
 
 #### Installing Dependencies
@@ -277,13 +277,13 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ### 概述
 
-**wappman** 是一個用於 Linux 與 macOS 的用戶級別服務管理器。它可以管理多個服務的生命週期（啟動/停止/重啟），並提供可選的健康檢查（定期進程監控）和文件監視（文件變更時自動重啟）功能。以 Bash 腳本寫成，除系統標準工具外只需要 Perl；文件監視功能另需 inotify-tools。
+**wappman** 是一個用於 Linux 與 macOS 的用戶級別服務管理器。它可以管理多個服務的生命週期（啟動/停止/重啟），並提供可選的健康檢查（定期進程監控）和文件監視（文件變更時自動重啟）功能。以 Bash 腳本寫成，除系統標準工具外只需要 Perl；在 Linux 上，文件監視功能另需 inotify-tools。
 
 ### 功能特性
 
 - 🚀 **服務生命週期管理** - 輕鬆啟動、停止、重啟服務
 - 🔍 **健康監控** - 可配置間隔的定期進程健康檢查
-- 👁️ **文件監視** - 配置文件變更時自動重啟服務（僅限 Linux）
+- 👁️ **文件監視** - 配置文件變更時自動重啟服務
 - 📊 **狀態報告** - 實時服務狀態和運行時間信息
 - 📝 **日誌記錄** - 集中式日誌記錄，可用 `log-rotate` 命令輪替日誌
 - 🔄 **崩潰恢復** - 崩潰時自動重啟，可配置重試限制
@@ -302,7 +302,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 #### macOS 上的限制
 
-- 不支援文件監視：設定了 `WATCH_FILES` 或 `RESTART_FILE` 的服務，`start` 會拒絕啟動。
+- 文件監視為每秒檢查一次，因此變更後 1 至 2 秒才會重啟，而非立即重啟。
 - `stop` 會結束應用程式及其啟動的進程，但不包括自行移到其他進程組的進程。
 
 #### 安裝依賴

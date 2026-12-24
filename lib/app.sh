@@ -349,11 +349,12 @@ stop_monitor() {
   write_state "$proc" "STATUS=stopped" "PID="
 }
 
-# True if the app was started less than RESTART_MIN_INTERVAL seconds ago
+# True if the app was started less than RESTART_MIN_INTERVAL seconds before the time $1, by default now
+# shellcheck disable=SC2120 # lib/watcher.sh passes it
 started_recently() {
   local last_start
   last_start=$(read_state app LAST_START_TIME)
-  (( $(date +%s) - ${last_start:-0} < RESTART_MIN_INTERVAL ))
+  (( ${1:-$(date +%s)} - ${last_start:-0} < RESTART_MIN_INTERVAL ))
 }
 
 # Note that this process is doing a restart. Returns 1 if another one is, 3 if the app was started too recently

@@ -196,11 +196,8 @@ preflight_check() {
   fi
   
   # Check inotifywait if file watching is configured
-  if [ -n "${WATCH_FILES:-}" ] || [ -n "${RESTART_FILE:-}" ]; then
-    if [[ "$OSTYPE" == darwin* ]]; then
-      echo "ERROR: File watching works only on Linux. Leave WATCH_FILES and RESTART_FILE empty on macOS."
-      errors=$((errors + 1))
-    elif ! command -v inotifywait &>/dev/null; then
+  if [[ "$OSTYPE" != darwin* ]] && { [ -n "${WATCH_FILES:-}" ] || [ -n "${RESTART_FILE:-}" ]; }; then
+    if ! command -v inotifywait &>/dev/null; then
       echo "ERROR: inotifywait not found. Install it with:"
       echo "  sudo apt install inotify-tools  (Debian/Ubuntu)"
       echo "  sudo yum install inotify-tools  (RHEL/CentOS)"
