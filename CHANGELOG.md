@@ -12,8 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **After upgrading, run `wappman restart-monitor <name>` for each running service with file watching.**
 That one run still writes the old lines into the log.
 
+**On macOS, after upgrading from v1.0.x, run `wappman restart <name>` for each running service.** Until then its old health
+checker goes on, and `stop` does not find the processes that the app started.
+
+#### Changed
+
+- wappman now needs Perl, also on Linux. It no longer needs `flock` and `setsid` from util-linux, nor `timeout`.
+
 #### Fixed
 
+- wappman works on macOS again, with the tools that macOS has. From v1.1.0 to v1.3.0, `start` refused every service there and
+  suggested packages that did not help. File watching remains Linux only, and `start` now says so.
 - `stop` and `restart-monitor` no longer write `Terminated`, or with bash 5.3 about 20 lines of wappman's own code, into the
   manager log of a service with file watching.
 

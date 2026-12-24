@@ -1,8 +1,8 @@
 #!/bin/bash
 # lib/state.sh - State directory management
 #
-# Provides: init_state_dir(), with_lock(), state_files(), read_state(), write_state(),
-#           close_files()
+# Provides: init_state_dir(), own_pid(), lock_fd(), with_lock(), state_files(), read_state(),
+#           write_state(), close_files()
 # Depends on: STATE_DIR (global)
 
 init_state_dir() {
@@ -15,21 +15,38 @@ init_state_dir() {
   chmod 600 "$STATE_DIR/lock"
 }
 
-# Run a function while holding the service's lock. $1 is how to wait for it, as an option of flock:
-# -x forever, -n not at all, -w60 a minute. Returns 75 if the lock is still busy then.
-# A group, not a subshell: the function must see its own $BASHPID and set variables.
+# Print the PID of the calling shell, also in a subshell: call it as $(own_pid). Bash 3.2 has no $BASHPID
+own_pid() {
+  exec sh -c 'echo "$PPID"'
+}
+
+# Lock the open file descriptor $1. The shell holds the lock until it closes that file; macOS has no flock command.
+# $2 is how to wait for it: -x forever, -n not at all, -w60 a minute. Fails if the lock is still busy then
+lock_fd() {
+  PERL_BADLANG=0 perl -MFcntl=:flock -e '
+    my ($fd, $wait) = @ARGV;
+    open(my $file, ">&=", $fd) or die "cannot use file descriptor $fd: $!\n";
+    $SIG{ALRM} = sub { exit 1 };
+    alarm $1 if $wait =~ /^-w(\d+)$/;
+    exit(flock($file, LOCK_EX | ($wait eq "-n" ? LOCK_NB : 0)) ? 0 : 1);
+  ' "$1" "$2"
+}
+
+# Run a function while holding the service's lock. $1 is how to wait for it, see lock_fd.
+# Returns 75 if the lock is still busy then.
+# A group, not a subshell: the function must see its own PID and set variables.
 # Whatever outlives the function (app, monitors) needs close_files, and what runs long needs 9>&-, or it keeps the lock.
 with_lock() {
   local wait="$1"
   shift
-  { flock "$wait" 9 || return 75; "$@"; } 9>"$STATE_DIR/lock"
+  { lock_fd 9 "$wait" || return 75; "$@"; } 9>"$STATE_DIR/lock"
 }
 
 # For a process that outlives wappman: close every open file above 2. Most are the caller's, who would otherwise
 # wait for a pipe or a lock until that process ends
 close_files() {
   local fd
-  for fd in "/proc/$BASHPID/fd"/*; do
+  for fd in /dev/fd/*; do
     [ "${fd##*/}" -le 2 ] || eval "exec ${fd##*/}>&-"
   done
 }
@@ -58,7 +75,8 @@ write_state() {
   local component="$1"
   shift
   local state_file="$STATE_DIR/${component}.state"
-  local temp_file="${state_file}.tmp.$BASHPID"
+  local temp_file
+  temp_file="${state_file}.tmp.$(own_pid)"
   
   # Remove existing temp file if present
   [ -f "$temp_file" ] && rm -f "$temp_file"

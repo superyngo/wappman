@@ -15,8 +15,7 @@ The rows closed after v1.2.5 went out together as v1.3.0, as the owner asked.
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| T38 | 2026-12-24 | 2026-12-24 | P1 | Since v1.1.0 no service starts on macOS, and the error suggests packages that do not help. The owner wants one version for Linux and macOS | `lib/config.sh` `preflight_check`; `lib/state.sh` `with_lock`; `lib/status.sh` `process_id`; `lib/app.sh` `launch_app`, `app_alive` | M | Smoke and regression tests pass on Linux and on macOS with its own bash 3.2 (file watching excepted); a service started by v1.3.0 is still recognised |
-| T39 | 2026-12-24 | 2026-12-24 | P3 | CI does not test macOS. Put off by the owner: GitHub has few macOS runners | `.github/workflows/ci.yml` `test` | S | After T38: a macOS job runs the smoke and regression tests; until then they are run by hand on a Mac before a release |
+| T39 | 2026-12-24 | 2026-12-24 | P3 | CI does not test macOS. Put off by the owner: GitHub has few macOS runners | `.github/workflows/ci.yml` `test` | S | A macOS job runs the smoke and regression tests; until then they are run by hand on a Mac before a release |
 
 ## Pending verification
 
@@ -82,3 +81,4 @@ that would promote it to Open, and the date it was last re-read.
 | T30 | L6: Hook running, process stopping and rotated-log patterns are duplicated | One hook runner (`lib/hooks.sh` `run_hook`), one stop routine for the monitors (`lib/app.sh` `stop_monitor`), one list of rotated logs (`lib/commands.sh` `log_files`); all regression tests pass before and after |
 | T24 | M11: Release workflow hides copy errors, has a dead notes fallback, and a movable action tag | `.github/workflows/release.yml` `create-release`: its scripts fail on each fault when run locally, and v1.3.0 was published with it, complete with notes and archive |
 | T37 | Ending the file watcher writes `Terminated` into the manager log, and with bash 5.3 also about 20 lines of its own code | Only the loop of the watcher writes its errors to the log (`lib/watcher.sh` `start_inotify_watcher`); `tests/regression.sh` T37 |
+| T38 | Since v1.1.0 no service starts on macOS, and the error suggests packages that do not help | One version for both systems ([ADR 0002](../adr/0002-linux-and-macos.md)); smoke and regression tests pass on Linux and macOS; `tests/regression.sh` T38, and T4 for the upgrade from v1.0.8 |

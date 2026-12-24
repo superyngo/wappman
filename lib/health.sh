@@ -35,11 +35,12 @@ start_health_checker() {
   (
     close_files
     # Only the sleep: an app that this checker restarted is its child too
-    local nap=""
+    local nap="" self
+    self=$(own_pid)
     trap '[ -z "$nap" ] || kill "$nap" 2>/dev/null; log "health checker stopping"; exit 0' SIGTERM SIGINT
     
-    write_state health "STATUS=running" "PID=$BASHPID" "INTERVAL=$HEALTH_CHECK_INTERVAL"
-    log "health checker started (pid=$BASHPID, interval=${HEALTH_CHECK_INTERVAL}s)"
+    write_state health "STATUS=running" "PID=$self" "INTERVAL=$HEALTH_CHECK_INTERVAL"
+    log "health checker started (pid=$self, interval=${HEALTH_CHECK_INTERVAL}s)"
     
     local checks_ok=0
     local checks_fail=0
@@ -70,7 +71,7 @@ start_health_checker() {
         restart_app "health_check" || true
         
         # After giving up, this checker is no longer the recorded one; a crash hook may have started another
-        if [ "$(cat "$STATE_DIR/health.pid" 2>/dev/null)" != "$BASHPID" ]; then
+        if [ "$(cat "$STATE_DIR/health.pid" 2>/dev/null)" != "$self" ]; then
           log "health check: app was given up, health checker stopping"
           exit 0
         fi

@@ -8,13 +8,13 @@
 
 ### Overview
 
-**wappman** is a user-level service manager for Linux. It manages multiple service lifecycles (start/stop/restart) with optional health checking (periodic process monitoring) and file watching (auto-restart on file changes). Pure Bash script solution with no external dependencies except for file watching features.
+**wappman** is a user-level service manager for Linux and macOS. It manages multiple service lifecycles (start/stop/restart) with optional health checking (periodic process monitoring) and file watching (auto-restart on file changes). A Bash script that needs only Perl besides the standard tools, and inotify-tools for file watching.
 
 ### Features
 
 - 🚀 **Service Lifecycle Management** - Start, stop, restart services with ease
 - 🔍 **Health Monitoring** - Periodic process health checking with configurable intervals
-- 👁️ **File Watching** - Auto-restart services when configuration files change
+- 👁️ **File Watching** - Auto-restart services when configuration files change (Linux only)
 - 📊 **Status Reporting** - Real-time service status and uptime information
 - 📝 **Logging** - Centralized logging, with log rotation on command (`log-rotate`)
 - 🔄 **Crash Recovery** - Automatic restart on crashes with configurable retry limits
@@ -24,10 +24,17 @@
 
 ### Requirements
 
+**macOS** has everything already. **Linux** needs:
+
 - **Bash** 4.4+
-- **flock** and **setsid** from util-linux (preinstalled on most distributions; the BusyBox versions are not enough)
+- **Perl** 5 with its standard modules (preinstalled on most distributions, but not on all minimal ones)
 - **ps** and **pkill** from procps (preinstalled on most distributions, but not in minimal container images)
 - **inotify-tools** (only required if file watching is enabled)
+
+#### Limits on macOS
+
+- No file watching: `start` refuses a service with `WATCH_FILES` or `RESTART_FILE`.
+- `stop` ends the app and the processes it started, but not those that moved to a process group of their own.
 
 #### Installing Dependencies
 
@@ -270,13 +277,13 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ### 概述
 
-**wappman** 是一個用於 Linux 的用戶級別服務管理器。它可以管理多個服務的生命週期（啟動/停止/重啟），並提供可選的健康檢查（定期進程監控）和文件監視（文件變更時自動重啟）功能。純 Bash 腳本解決方案，除文件監視功能外無需外部依賴。
+**wappman** 是一個用於 Linux 與 macOS 的用戶級別服務管理器。它可以管理多個服務的生命週期（啟動/停止/重啟），並提供可選的健康檢查（定期進程監控）和文件監視（文件變更時自動重啟）功能。以 Bash 腳本寫成，除系統標準工具外只需要 Perl；文件監視功能另需 inotify-tools。
 
 ### 功能特性
 
 - 🚀 **服務生命週期管理** - 輕鬆啟動、停止、重啟服務
 - 🔍 **健康監控** - 可配置間隔的定期進程健康檢查
-- 👁️ **文件監視** - 配置文件變更時自動重啟服務
+- 👁️ **文件監視** - 配置文件變更時自動重啟服務（僅限 Linux）
 - 📊 **狀態報告** - 實時服務狀態和運行時間信息
 - 📝 **日誌記錄** - 集中式日誌記錄，可用 `log-rotate` 命令輪替日誌
 - 🔄 **崩潰恢復** - 崩潰時自動重啟，可配置重試限制
@@ -286,10 +293,17 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ### 系統需求
 
+**macOS** 已內建所需的一切。**Linux** 需要：
+
 - **Bash** 4.4+
-- **flock** 與 **setsid**，來自 util-linux（多數發行版已預裝；BusyBox 版本不適用）
+- **Perl** 5 及其標準模組（多數發行版已預裝，但部分精簡版沒有）
 - **ps** 與 **pkill**，來自 procps（多數發行版已預裝，但精簡的容器映像檔沒有）
 - **inotify-tools**（僅在啟用文件監視時需要）
+
+#### macOS 上的限制
+
+- 不支援文件監視：設定了 `WATCH_FILES` 或 `RESTART_FILE` 的服務，`start` 會拒絕啟動。
+- `stop` 會結束應用程式及其啟動的進程，但不包括自行移到其他進程組的進程。
 
 #### 安裝依賴
 

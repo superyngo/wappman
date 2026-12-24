@@ -13,7 +13,7 @@
 #   ./wappman stop <name|all>     - Stop service(s)
 #   ./wappman status <name|all>   - Show service status
 #
-# Requires: inotifywait (inotify-tools) - only if file watching is enabled
+# Requires: perl; inotifywait (inotify-tools) - only if file watching is enabled
 
 set -euo pipefail
 
@@ -24,8 +24,21 @@ WAPPMAN_VERSION="1.3.0"
 # With a terminal, this is a session of its own already.
 if [ -n "${WAPPMAN_APP_STATE_DIR:-}" ]; then
   unset WAPPMAN_APP_STATE_DIR
-  if [ "$(ps -o tty= -p $$ | tr -d ' ')" = "?" ]; then
-    exec setsid --wait "$BASH" "$0" "$@"
+  if [[ "$(ps -o tty= -p $$ | tr -d ' ')" == "?"* ]]; then
+    # The leader of a process group cannot start a session: then a child does, and this process waits for it
+    PERL_BADLANG=0 exec perl -MPOSIX -e '
+      delete $ENV{PERL_BADLANG};
+      if (POSIX::setsid() < 0) {
+        my $pid = fork;
+        defined $pid or die "wappman: cannot start a process: $!\n";
+        if ($pid) {
+          waitpid $pid, 0;
+          exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
+        }
+        POSIX::setsid();
+      }
+      exec @ARGV or exit 127;
+    ' "$BASH" "$0" "$@"
   fi
 fi
 
@@ -105,7 +118,7 @@ list_services() {
     [ -f "$f" ] || continue
     services+=("$(basename "$f" .conf)")
   done
-  printf '%s\n' "${services[@]}"
+  printf '%s\n' ${services[@]+"${services[@]}"}
 }
 
 # Prompt user to choose a service name interactively
@@ -123,7 +136,7 @@ prompt_service_name() {
   fi
 
   echo "Available services:"
-  for svc in "${services[@]}"; do
+  for svc in ${services[@]+"${services[@]}"}; do
     echo "  - $svc"
   done
   if [ "$allow_new" = "true" ]; then
@@ -198,6 +211,12 @@ main() {
       exit 0
       ;;
   esac
+
+  # For locks, sessions and time limits: neither bash nor macOS has them. Checked here, because every command needs it
+  if ! perl -MPOSIX -MFcntl=:flock -e 1 2>/dev/null; then
+    echo "ERROR: perl not found, or without its standard modules. Install the package perl."
+    exit 1
+  fi
 
   # Validate command name early
   local valid_commands="config start stop restart restart-app restart-monitor status log log-rotate clean del"

@@ -4,11 +4,23 @@
 # Provides: save_pid(), live_pid(), is_running(), get_uptime()
 # Depends on: STATE_DIR (global)
 
-# PID, boot ID and start time (clock ticks since boot): together they identify one process
+boot_id() {
+  if [[ "$OSTYPE" == darwin* ]]; then
+    /usr/sbin/sysctl -n kern.bootsessionuuid
+  else
+    cat /proc/sys/kernel/random/boot_id 2>/dev/null || true
+  fi
+}
+
+# PID, boot ID and start time (clock ticks since boot, on macOS the date): together they identify one process
 process_id() {
-  local pid="$1" boot="" stat=""
+  local pid="$1" boot stat=""
   local -a fields=()
-  read -r boot 2>/dev/null < /proc/sys/kernel/random/boot_id || true
+  boot=$(boot_id)
+  if [[ "$OSTYPE" == darwin* ]]; then
+    echo "$pid $boot $(TZ=UTC LC_ALL=C ps -o lstart= -p "$pid" || true)"
+    return
+  fi
   read -r -d '' stat 2>/dev/null < "/proc/$pid/stat" || true
   # The process name may contain spaces and parentheses; start time is the 20th field after it
   read -r -a fields <<< "${stat##*) }"
@@ -32,13 +44,15 @@ live_pid() {
   fi
 
   saved=$(cat "$STATE_DIR/$1.id" 2>/dev/null || true)
-  if [ "${saved%% *}" = "$pid" ]; then
+  if [[ "$saved" == "$pid "*[![:space:]]* ]]; then
     [ "$saved" = "$(process_id "$pid")" ] || return 1
   else
-    # Recorded by v1.0.7 or older, without an .id: a process younger than its PID file is another one
+    # Recorded by v1.0.7 or older, without an .id, or by v1.0.8 on macOS, with only the PID in it: a process younger than its PID file is another one
     local file_age process_age
-    file_age=$(( $(date +%s) - $(stat -c %Y "$pid_file" 2>/dev/null || date +%s) ))
-    process_age=$(ps -o etimes= -p "$pid" 2>/dev/null || true)
+    file_age=$(PERL_BADLANG=0 perl -e 'print time - ((stat $ARGV[0])[9] || time)' "$pid_file")
+    # [[days-]hours:]minutes:seconds
+    process_age=$(ps -o etime= -p "$pid" 2>/dev/null |
+      awk -F '[-:]' '{ print $NF + 60 * $(NF - 1) + (NF > 2 ? 3600 * $(NF - 2) : 0) + (NF > 3 ? 86400 * $1 : 0) }' || true)
     [ "$(( ${process_age:-$file_age} + 2 ))" -ge "$file_age" ] || return 1
   fi
   echo "$pid"

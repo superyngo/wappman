@@ -408,13 +408,12 @@ clean_locked() {
   fi
   
   # Remove all state files, but not the lock: whoever waits for it would then hold another one
-  local removed=0 files file
-  mapfile -t files < <(state_files)
-  for file in "${files[@]}"; do
+  local removed=0 file
+  while IFS= read -r file; do
     rm -f "$file"
     echo "Removed: $(basename "$file")"
     removed=$((removed + 1))
-  done
+  done < <(state_files)
   
   echo ""
   if [ "$removed" -gt 0 ]; then
@@ -616,6 +615,19 @@ cmd_status() {
   echo "═══════════════════════════════════════════════════════════"
 }
 
+# Print the number of days from one YYYY-MM-DD to another. Fails if one of them does not exist
+days_between() {
+  PERL_BADLANG=0 perl -MPOSIX -e '
+    my @noon = map {
+      my ($year, $month, $day) = split /-/;
+      my $time = mktime(0, 0, 12, $day, $month - 1, $year - 1900);
+      defined $time && strftime("%Y-%m-%d", localtime $time) eq $_ or exit 1;
+      $time;
+    } @ARGV;
+    printf "%.0f\n", ($noon[1] - $noon[0]) / 86400;
+  ' "$1" "$2"
+}
+
 cmd_log_rotate() {
   local failed=0
   local rotated=0
@@ -642,7 +654,7 @@ cmd_log_rotate() {
 
     # Lock the log itself: another service can share it, and a second rotation would overwrite the copy
     {
-      flock 8
+      lock_fd 8 -x
 
       # Only rotate if file is non-empty
       if [ ! -s "$lf" ]; then
@@ -689,30 +701,23 @@ cmd_log_rotate() {
 
   # Delete old rotated logs beyond retention period
   for lf in "${log_files[@]}"; do
-    local old_files
-    mapfile -t old_files < <(log_files "$lf")
-    for old_file in "${old_files[@]}"; do
+    local old_file
+    while IFS= read -r old_file; do
       [ "$old_file" != "$lf" ] || continue
 
       # Extract date from filename
-      local fname
-      fname=$(basename "$old_file")
-      local date_part
-      date_part=$(echo "$fname" | grep -oP '\d{4}-\d{2}-\d{2}' | head -1)
-      [ -n "$date_part" ] || continue
+      [[ "$(basename "$old_file")" =~ [0-9]{4}-[0-9]{2}-[0-9]{2} ]] || continue
 
       # Calculate age in days
-      local file_epoch today_epoch age_days
-      file_epoch=$(date -d "$date_part" +%s 2>/dev/null) || continue
-      today_epoch=$(date -d "$today" +%s)
-      age_days=$(( (today_epoch - file_epoch) / 86400 ))
+      local age_days
+      age_days=$(days_between "${BASH_REMATCH[0]}" "$today") || continue
 
       if [ "$age_days" -ge "$LOG_RETAIN_DAYS" ]; then
         rm -f "$old_file"
         echo "  Deleted (${age_days}d old): $(basename "$old_file")"
         deleted=$((deleted + 1))
       fi
-    done
+    done < <(log_files "$lf")
   done
 
   echo ""
@@ -759,6 +764,15 @@ service_paths() (
   real_path "$STATE_DIR"
 )
 
+# Print a service that uses the file $1, from the lists in del_locked
+user_of() {
+  local path i
+  path=$(real_path "$1")
+  for ((i = 0; i < ${#used_paths[@]}; i++)); do
+    [ "${used_paths[i]}" != "$path" ] || { echo "${used_by[i]}"; return; }
+  done
+}
+
 del_locked() {
   # Check if anything is running
   if is_running || app_session > /dev/null; then
@@ -768,7 +782,7 @@ del_locked() {
   fi
 
   # Who else uses which path
-  local -A used_by=()
+  local used_paths=() used_by=()
   local svc paths path
   while IFS= read -r svc; do
     [ "$svc" != "$SERVICE_NAME" ] || continue
@@ -778,26 +792,26 @@ del_locked() {
       continue
     fi
     while IFS= read -r path; do
-      used_by["$path"]="$svc"
+      used_paths+=("$path")
+      used_by+=("$svc")
     done <<< "$paths"
   done < <(list_services)
 
   # Collect the files to delete
-  local files=() kept=() found user
+  local files=() kept=() file user
   for path in "$MANAGER_LOG_FILE" ${APP_LOG_FILE:+"$APP_LOG_FILE"}; do
-    mapfile -t found < <(log_files "$path")
-    user="${used_by["$(real_path "$path")"]:-}"
+    user=$(user_of "$path")
     if [ -z "$user" ]; then
-      files+=("${found[@]}")
-    elif [ "${#found[@]}" -gt 0 ]; then
+      while IFS= read -r file; do files+=("$file"); done < <(log_files "$path")
+    elif [ -n "$(log_files "$path")" ]; then
       kept+=("$path (also used by '$user')")
     fi
     [ "$APP_LOG_FILE" != "$MANAGER_LOG_FILE" ] || break
   done
-  user="${used_by["$(real_path "$STATE_DIR")"]:-}"
+  user=$(user_of "$STATE_DIR")
   if [ -z "$user" ]; then
-    mapfile -t found < <(state_files)
-    files+=("${found[@]}" "$STATE_DIR/lock")
+    while IFS= read -r file; do files+=("$file"); done < <(state_files)
+    files+=("$STATE_DIR/lock")
   else
     kept+=("$STATE_DIR (also used by '$user')")
   fi
@@ -825,7 +839,6 @@ del_locked() {
 
   echo ""
 
-  local file
   for file in "${files[@]}"; do
     rm -f "$file"
     echo "  Deleted: $file"

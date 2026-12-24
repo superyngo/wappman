@@ -27,7 +27,7 @@ build_watch_paths() {
         
         # Add directory to watch paths (unique)
         local exists=false
-        for p in "${WATCH_PATHS[@]}"; do
+        for p in ${WATCH_PATHS[@]+"${WATCH_PATHS[@]}"}; do
           [ "$p" = "$dir" ] && exists=true && break
         done
         $exists || WATCH_PATHS+=("$dir")
@@ -47,7 +47,7 @@ build_watch_paths() {
     
     if [ -d "$restart_dir" ]; then
       local exists=false
-      for p in "${WATCH_PATHS[@]}"; do
+      for p in ${WATCH_PATHS[@]+"${WATCH_PATHS[@]}"}; do
         [ "$p" = "$restart_dir" ] && exists=true && break
       done
       $exists || WATCH_PATHS+=("$restart_dir")
@@ -77,10 +77,12 @@ start_inotify_watcher() {
   set -m
   (
     close_files
+    local self
+    self=$(own_pid)
     # Ensure this subshell and all children terminate together
-    trap 'pkill -P $BASHPID; log "inotify watcher stopping"; exit 0' SIGTERM SIGINT
+    trap 'pkill -P $self; log "inotify watcher stopping"; exit 0' SIGTERM SIGINT
     
-    log "inotify watcher started (pid=$BASHPID, watching ${#WATCH_PATHS[@]} paths)"
+    log "inotify watcher started (pid=$self, watching ${#WATCH_PATHS[@]} paths)"
     
     local events_triggered=0
     

@@ -27,6 +27,9 @@ terminal() { # seconds, shell command: run it as the only command of a terminal,
     if $linux; then limit "$1" script -qec "$2" /dev/null; else limit "$1" script -q /dev/null /bin/sh -c "$2"; fi
 }
 watch() { ! $linux || echo "WATCH_FILES=$1"; }
+# macOS inspects a new program for 0.3 s when it first runs, longer than wappman waits to see whether an app dies.
+# Changing the content later does not repeat that.
+first_run() { printf '#!/bin/sh\n' >"$1"; chmod +x "$1"; "$1"; }
 skip() { echo "skip  $1 (Linux only)"; }
 
 # Every case gets its own config and state directories.
@@ -35,6 +38,7 @@ new_case() {
     export XDG_CONFIG_HOME="$tmp/config" XDG_STATE_HOME="$tmp/state"
     conf="$XDG_CONFIG_HOME/wappman"
     mkdir -p "$conf"
+    first_run "$tmp/app"
     # A script, not a link to sleep: Ubuntu 26.04's sleep refuses to run under another name
     printf '#!/bin/sh\nexec sleep 300\n' >"$tmp/app"
     chmod +x "$tmp/app"
@@ -166,6 +170,9 @@ run start a
 rm -f "$(state a)"/*.id
 pid="$(pid_of a)"
 check "T4: a service started by an older version is seen as running" runs a
+echo "$pid  " >"$(state a)/app.id"
+check "T38: also one started by v1.0.8 on macOS" runs a
+rm "$(state a)/app.id"
 run stop a
 check "T4: a service started by an older version can be stopped" not alive "$pid"
 run start a
@@ -383,6 +390,7 @@ check "T9: the success check sees exported config variables" run start d
 # The app is a wrapper script: the real program is its child, which notes a stop signal in $tmp/term.
 wrapper_app() { # how the wrapper runs $tmp/child, shell code at the start of the child
     printf '#!/bin/bash\n%s\n' "$1" >"$tmp/app"
+    first_run "$tmp/child"
     cat >"$tmp/child" <<CHILD
 #!/bin/bash
 trap 'echo x >>"$tmp/term"; exit' TERM
@@ -1031,5 +1039,27 @@ if $linux; then
 else
     skip "T37: the log after the watcher ends"
 fi
+
+# Bash 3.2 and macOS lack these. Nothing but this check sees them on Linux
+new_case T38
+used() { grep -nE 'mapfile|readarray|BASHPID|(declare|local) -[An]|(^|[^[:alnum:]_:=])(flock|setsid|timeout) +["$0-9-]' "$wappman" "$(dirname "$wappman")"/lib/*.sh | grep -v ':[0-9]*: *#' >"$tmp/out"; }
+check "T38: no command or syntax that macOS lacks" not used
+timed() { # expected exit code, arguments of limit_time
+    local expected="$1" rc=0
+    shift
+    ( . "$(dirname "$wappman")/lib/hooks.sh"; limit_time "$@" ) >"$tmp/out" 2>&1 </dev/null || rc=$?
+    is "$rc" "$expected"
+}
+check "T38: a time limit keeps the exit code" timed 7 5 0 sh -c 'exit 7'
+check "T38: 0 is no time limit" timed 0 0 0 sleep 1
+check "T38: 124 after the limit, also for a child" timed 124 1 0 sh -c 'sleep 988 & wait'
+check "T38: which is gone then" is "$(processes 'sleep 988')" 0
+check "T38: 137 if it ignores the signal" timed 137 1 1 sh -c 'trap "" TERM; sleep 988; sleep 988'
+locks_out() { # an old wappman may still run: its lock and ours must exclude each other
+    ( . "$(dirname "$wappman")/lib/state.sh"; exec 9>"$tmp/lock"; lock_fd 9 -n; ! lock_fd 8 "$1" 8>"$tmp/lock" ) &&
+        { ! $linux || (exec 9>"$tmp/lock"; flock -n 9; . "$(dirname "$wappman")/lib/state.sh"; ! lock_fd 8 "$1" 8>"$tmp/lock"); }
+}
+check "T38: a lock that is taken is not given out twice" locks_out -n
+check "T38: also after waiting for a second" locks_out -w1
 
 exit "$failed"

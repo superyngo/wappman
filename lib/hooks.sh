@@ -1,7 +1,7 @@
 #!/bin/bash
 # lib/hooks.sh - Post-start verification and crash command execution
 #
-# Provides: export_event_info(), clear_event_info(), run_hook(),
+# Provides: export_event_info(), clear_event_info(), limit_time(), run_hook(),
 #           execute_restart_command(), execute_post_start_command(),
 #           execute_crash_command()
 # Depends on: log(), MANAGER_LOG_FILE, SUCCESS_CHECK_COMMAND, SUCCESS_CHECK_DELAY,
@@ -31,11 +31,36 @@ clear_event_info() {
   unset WAPPMAN_SERVICE_NAME WAPPMAN_APP_EXEC WAPPMAN_STATE_DIR WAPPMAN_MANAGER_LOG
 }
 
+# Run a command for at most $1 seconds (0: no limit). Then it and what it started get TERM, and KILL $2 seconds
+# later (0: never). Returns 124 after a timeout, 137 if KILL was needed. macOS has no timeout command
+limit_time() {
+  PERL_BADLANG=0 perl -MPOSIX=ceil -e '
+    delete $ENV{PERL_BADLANG};
+    my ($limit, $grace) = (ceil(shift), ceil(shift));
+    # An own process group, so that a signal reaches all of it but not wappman
+    setpgrp(0, 0);
+    my $pid = fork;
+    defined $pid or exit 125;
+    if (!$pid) { exec @ARGV or exit 127 }
+    my $late = 0;
+    $SIG{CHLD} = "DEFAULT";
+    $SIG{TERM} = $SIG{HUP} = $SIG{INT} = sub { $SIG{$_[0]} = "IGNORE"; kill $_[0], 0 };
+    $SIG{ALRM} = sub {
+      kill "KILL", 0 if $late++;
+      $SIG{TERM} = "IGNORE";
+      kill "TERM", 0;
+      alarm $grace;
+    };
+    alarm $limit;
+    1 while waitpid($pid, 0) < 0 && $! == POSIX::EINTR;
+    exit($late ? 124 : $? & 127 ? 128 + ($? & 127) : $? >> 8);
+  ' "$@"
+}
+
 # Run a hook command and put its output in the log. Returns the exit code of the command.
-# The arguments after the command go to timeout
+# The arguments after the command are those of limit_time
 run_hook() {
-  local prefix="$1" hook_command="$2"
-  shift 2
+  local prefix="$1" hook_command="$2" seconds="$3" grace="${4:-0}"
   
   local cmd_start
   cmd_start=$(date '+%F %T')
@@ -46,7 +71,7 @@ run_hook() {
   local temp_output
   temp_output=$(mktemp)
   
-  timeout "$@" bash -c "$hook_command" > "$temp_output" 2>&1 9>&- || cmd_exit_code=$?
+  limit_time "$seconds" "$grace" bash -c "$hook_command" > "$temp_output" 2>&1 9>&- || cmd_exit_code=$?
   
   cmd_output=$(cat "$temp_output")
   rm -f "$temp_output"
@@ -94,7 +119,7 @@ execute_restart_command() {
   
   # 使用 STOP_TIMEOUT 作為超時時間
   local cmd_exit_code=0
-  run_hook "restart-hook" "$RESTART_COMMAND" "${STOP_TIMEOUT}s" || cmd_exit_code=$?
+  run_hook "restart-hook" "$RESTART_COMMAND" "$STOP_TIMEOUT" || cmd_exit_code=$?
   
   # 檢查命令結果
   if [ "$cmd_exit_code" -eq 124 ]; then
@@ -134,7 +159,7 @@ execute_post_start_command() {
   
   # 忽略 TERM 的命令在 5 秒後強制終止
   local cmd_exit_code=0
-  run_hook "post-start" "$SUCCESS_CHECK_COMMAND" -k 5 "${SUCCESS_CHECK_TIMEOUT}s" || cmd_exit_code=$?
+  run_hook "post-start" "$SUCCESS_CHECK_COMMAND" "$SUCCESS_CHECK_TIMEOUT" 5 || cmd_exit_code=$?
   
   # 清理環境變數
   clear_event_info
@@ -172,7 +197,7 @@ execute_crash_command() {
   
   # 使用 STOP_TIMEOUT 作為超時時間，防止卡住
   local cmd_exit_code=0
-  run_hook "crash-handler" "$CRASH_COMMAND" "${STOP_TIMEOUT}s" || cmd_exit_code=$?
+  run_hook "crash-handler" "$CRASH_COMMAND" "$STOP_TIMEOUT" || cmd_exit_code=$?
   
   # 檢查命令結果
   if [ "$cmd_exit_code" -eq 124 ]; then

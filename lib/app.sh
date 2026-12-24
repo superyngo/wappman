@@ -34,13 +34,18 @@ crash_limit_reached() {
 }
 
 # Run APP_EXEC in the background, in a session of its own whose ID is the app's PID ($!), so that stop_app
-# finds everything the app started. bash, not setsid, runs the file: it also accepts scripts without #!
+# finds everything the app started. bash, not perl, runs the file: it also accepts scripts without #!
 launch_app() {
   local output_log="$1"
   shift
   (
     close_files
-    WAPPMAN_APP_STATE_DIR="$STATE_DIR" exec setsid "$BASH" -c 'exec "$0" "$@"' "$APP_EXEC" "$@"
+    export WAPPMAN_APP_STATE_DIR="$STATE_DIR"
+    PERL_BADLANG=0 exec perl -MPOSIX -e '
+      delete $ENV{PERL_BADLANG};
+      POSIX::setsid() > 0 or die "wappman: cannot start a session: $!\n";
+      exec @ARGV or exit 127;
+    ' "$BASH" -c 'exec "$0" "$@"' "$APP_EXEC" "$@"
   ) >> "$output_log" 2>&1 &
 }
 
@@ -209,9 +214,12 @@ start_app() {
   return 0
 }
 
-# True if the process, or anything in its session, still runs. Zombies do not count
+# True if the process, or anything in its session, still runs. Zombies do not count.
+# The ps of macOS does not show sessions. There it is the process group, which the app leads too
 app_alive() {
-  ps -eo pid=,sid=,stat= | awk -v id="$1" '($1 == id || $2 == id) && $3 !~ /^Z/ { found = 1 } END { exit !found }'
+  local group=sid
+  [[ "$OSTYPE" != darwin* ]] || group=pgid
+  ps -A -o pid= -o "$group=" -o stat= | awk -v id="$1" '($1 == id || $2 == id) && $3 !~ /^Z/ { found = 1 } END { exit !found }'
 }
 
 # Print the PID of the app if it, or anything it started, still runs
@@ -222,6 +230,14 @@ app_session() {
   local pid member
   pid=$(cat "$STATE_DIR/app.pid" 2>/dev/null || true)
   [ -n "$pid" ] || return 1
+  
+  # macOS hides the mark of its own programs, such as bash. But it gives no new process the ID of a group that
+  # still exists: since the same boot, a group without its leader is the one that the app left
+  if [[ "$OSTYPE" == darwin* ]]; then
+    [[ "$(cat "$STATE_DIR/app.id" 2>/dev/null)" == "$pid $(boot_id) "* ]] || return 1
+    ! kill -0 "$pid" 2>/dev/null && app_alive "$pid" && echo "$pid"
+    return
+  fi
   for member in $(pgrep -s "$pid" || true); do
     if grep -qzFx "WAPPMAN_APP_STATE_DIR=$STATE_DIR" "/proc/$member/environ" 2>/dev/null; then
       echo "$pid"
@@ -233,6 +249,10 @@ app_session() {
 
 # Versions before 1.2.0 did not give the app its own session: then only the app gets the signal
 signal_app() {
+  if [[ "$OSTYPE" == darwin* ]]; then
+    kill "-$1" -- "-$2" 2>/dev/null || kill "-$1" "$2" 2>/dev/null || true
+    return
+  fi
   pkill "-$1" -s "$2" 2>/dev/null || kill "-$1" "$2" 2>/dev/null || true
 }
 
@@ -340,12 +360,12 @@ started_recently() {
 claim_restart() {
   ! started_recently || return 3
   ! live_pid restart > /dev/null || return 1
-  save_pid restart "$BASHPID"
+  save_pid restart "$(own_pid)"
 }
 
 # Another process may have the claim: then leave it
 release_restart() {
-  [ "$(cat "$STATE_DIR/restart.pid" 2>/dev/null)" != "$BASHPID" ] || rm -f "$STATE_DIR/restart.pid" "$STATE_DIR/restart.id"
+  [ "$(cat "$STATE_DIR/restart.pid" 2>/dev/null)" != "$(own_pid)" ] || rm -f "$STATE_DIR/restart.pid" "$STATE_DIR/restart.id"
 }
 
 # The hooks run without the lock, so that they can call wappman for this service.
@@ -484,7 +504,7 @@ restart_app_locked() {
     local health_pid
     health_pid=$(live_pid health || true)
     if [ -n "$health_pid" ]; then
-      if [ "$health_pid" != "$BASHPID" ]; then
+      if [ "$health_pid" != "$(own_pid)" ]; then
         log "stopping health checker (pid=$health_pid) due to app failure"
         stop_monitor health > /dev/null
       else

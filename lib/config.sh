@@ -189,26 +189,18 @@ preflight_check() {
     errors=$((errors + 1))
   fi
   
-  # Check flock, including the one option that some versions (busybox) lack
-  if [[ "$(flock --help 2>&1)" != *-w* ]]; then
-    echo "ERROR: flock from util-linux not found. Install the package util-linux."
-    errors=$((errors + 1))
-  fi
-  
-  if [[ "$(setsid --help 2>&1)" != *--wait* ]]; then
-    echo "ERROR: setsid from util-linux not found. Install the package util-linux."
-    errors=$((errors + 1))
-  fi
-  
   # stop needs these to find everything the app started
-  if ! command -v pkill &>/dev/null || ! ps -eo pid=,sid=,stat= &>/dev/null; then
+  if [[ "$OSTYPE" != darwin* ]] && { ! command -v pkill &>/dev/null || ! ps -eo pid=,sid=,stat= &>/dev/null; }; then
     echo "ERROR: ps and pkill from procps not found. Install the package procps (procps-ng on Fedora and Arch)."
     errors=$((errors + 1))
   fi
   
   # Check inotifywait if file watching is configured
   if [ -n "${WATCH_FILES:-}" ] || [ -n "${RESTART_FILE:-}" ]; then
-    if ! command -v inotifywait &>/dev/null; then
+    if [[ "$OSTYPE" == darwin* ]]; then
+      echo "ERROR: File watching works only on Linux. Leave WATCH_FILES and RESTART_FILE empty on macOS."
+      errors=$((errors + 1))
+    elif ! command -v inotifywait &>/dev/null; then
       echo "ERROR: inotifywait not found. Install it with:"
       echo "  sudo apt install inotify-tools  (Debian/Ubuntu)"
       echo "  sudo yum install inotify-tools  (RHEL/CentOS)"

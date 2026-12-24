@@ -7,3 +7,4 @@ Current behavior lives in [`../reference/`](../reference/README.md).
 | # | Decision | Status |
 |---|---|---|
 | [0001](0001-bilingual-readme.md) | README stays bilingual (English + 繁體中文) for the tool's Chinese-speaking audience | Implemented (2026-11-20) |
+| [0002](0002-linux-and-macos.md) | One wappman for Linux and macOS, with Perl for what they do not share | Implemented (2026-12-24) |
