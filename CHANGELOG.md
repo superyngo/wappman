@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-12-24
 
+**After upgrading, run `wappman restart-monitor <name>` for each running service with file watching.**
+That one run still writes the old lines into the log.
+
 #### Fixed
 
 - `stop` and `restart-monitor` no longer write `Terminated`, or with bash 5.3 about 20 lines of wappman's own code, into the
